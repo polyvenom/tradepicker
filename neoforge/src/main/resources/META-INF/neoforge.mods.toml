@@ -20,17 +20,18 @@ config = "tradeoptimizer.mixins.json"
 [[mixins]]
 config = "tradeoptimizer.client.mixins.json"
 
-# Constrained to the 26.3.x lineage; older lines ship from the backport branches.
+# Constrained to the 26.4.x lineage; older lines ship from the backport branches.
 [[dependencies.tradeoptimizer]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.3,26.4)"
+# Lower bound includes the first 26.4 beta, which sorts below plain "26.4".
+versionRange = "[26.4.0.0-beta,26.5)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.tradeoptimizer]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.3,26.4)"
+versionRange = "[26.4,26.5)"
 ordering = "NONE"
 side = "BOTH"

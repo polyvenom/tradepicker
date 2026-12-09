@@ -47,8 +47,8 @@ public final class ResetConfirmScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractRenderState(g, mouseX, mouseY, partial);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         g.text(this.font, l1, this.width / 2 - this.font.width(l1) / 2, this.height / 2 - 30, 0xFFFFFFFF);
         g.text(this.font, l2, this.width / 2 - this.font.width(l2) / 2, this.height / 2 - 18, 0xFFFFFFFF);
         g.text(this.font, l3, this.width / 2 - this.font.width(l3) / 2, this.height / 2 - 6, 0xFFAAAAAA);

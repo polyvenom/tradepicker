@@ -287,8 +287,10 @@ public final class TradePickerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractRenderState(g, mouseX, mouseY, partial);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
 
         g.text(this.font, titleText, (this.width - this.font.width(titleText)) / 2, 16, 0xFFFFFFFF);
         g.text(this.font, statusText, (this.width - this.font.width(statusText)) / 2, 30, 0xFFAAAAAA);
