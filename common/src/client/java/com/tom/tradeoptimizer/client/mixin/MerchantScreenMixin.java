@@ -10,9 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.MerchantMenu;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.UUID;
 
@@ -29,8 +26,14 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
         super(menu, inv, title);
     }
 
-    @Inject(method = "init", at = @At("TAIL"))
-    private void tradeoptimizer$addResetButton(CallbackInfo ci) {
+    // MerchantScreen stopped overriding init() in 26.4, so the mixin adds the override itself.
+    @Override
+    protected void init() {
+        super.init();
+        tradeoptimizer$addResetButton();
+    }
+
+    private void tradeoptimizer$addResetButton() {
         // Wandering Traders share this screen; the stale villager UUID would reset the wrong entity.
         if (!ClientLastVillager.wasVillager() || ClientLastVillager.get() == null) return;
 
