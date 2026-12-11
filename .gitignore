@@ -10,3 +10,4 @@ run/
 .settings/
 bin/
 logs/
+*.jar.log
