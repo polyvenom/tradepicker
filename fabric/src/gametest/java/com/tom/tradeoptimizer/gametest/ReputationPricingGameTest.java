@@ -13,7 +13,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.gossip.GossipType;
+import net.minecraft.world.entity.ai.village.ReputationEventType;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -141,6 +143,61 @@ public class ReputationPricingGameTest {
                     "reputation-less player inherited a stale discount (diff "
                             + offer.getSpecialPriceDiff() + ")");
         }
+
+        helper.succeed();
+    }
+
+    /**
+     * The November report: discounts right on the first open after curing or a level-up, then
+     * gone on every later open, with demand-driven price drops lost too. Cures the villager through
+     * vanilla's own reputation event, banks demand on a level-1 trade, levels up through the picker,
+     * then re-opens with and without a close. Every offer, old rank and new, must keep the cure
+     * discount, and the level-1 trade must keep its demand.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    public void cureDiscountSurvivesLevelUpAndReopen(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Villager villager = spawnFarmer(helper);
+        UUID villagerId = villager.getUUID();
+        ServerPlayer player = MockPlayers.near(helper);
+
+        ProfileController.onPickerSubmit(player, villagerId, 1, firstTwoPicks(level, villager, helper));
+        villager.onReputationEventFrom(ReputationEventType.ZOMBIE_VILLAGER_CURED, player);
+        int reputation = villager.getPlayerReputation(player);
+        check(helper, reputation > 0, "the cure should give positive reputation (got " + reputation + ")");
+
+        MerchantOffer traded = villager.getOffers().get(0);
+        for (int i = 0; i < traded.getMaxUses(); i++) traded.increaseUses();
+        traded.updateDemand();
+        int demand = traded.getDemand();
+        check(helper, demand > 0, "precondition: a sold-out trade should build demand (got " + demand + ")");
+
+        villager.setVillagerXp(VillagerData.getMaxXpPerLevel(1));
+        List<AvailableTrade> level2 = OfferFactory.enumerate(level, villager, 2);
+        check(helper, level2.size() >= 2, "farmer level 2 needs >=2 trade options (got " + level2.size() + ")");
+        ProfileController.onPickerSubmit(player, villagerId, 2, List.of(level2.get(0).key(), level2.get(1).key()));
+        check(helper, villager.getVillagerData().level() == 2, "the level-2 submit should grant the rank");
+
+        MerchantOffers offers = villager.getOffers();
+        check(helper, offers.size() == 4, "expected 2 + 2 offers after the level-up (got " + offers.size() + ")");
+        check(helper, offers.contains(traded) && traded.getDemand() == demand,
+                "the level-up must keep the level-1 trade and its demand (" + demand + " -> "
+                        + traded.getDemand() + ")");
+        List<Integer> expected = new ArrayList<>(offers.size());
+        for (MerchantOffer offer : offers) expected.add(-(int) Math.floor(reputation * offer.getPriceMultiplier()));
+        check(helper, expected.equals(diffs(offers)),
+                "first open after the level-up: expected " + expected + ", got " + diffs(offers));
+
+        MerchantAccess.open(player, villager);
+        MerchantAccess.open(player, villager);
+        check(helper, expected.equals(diffs(villager.getOffers())),
+                "no-close re-opens after the level-up: expected " + expected + ", got " + diffs(villager.getOffers()));
+
+        player.closeContainer();
+        MerchantAccess.open(player, villager);
+        check(helper, expected.equals(diffs(villager.getOffers())),
+                "close and re-open after the level-up: expected " + expected + ", got " + diffs(villager.getOffers()));
+        check(helper, traded.getDemand() == demand, "re-opening must not touch demand");
 
         helper.succeed();
     }
