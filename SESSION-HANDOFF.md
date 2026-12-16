@@ -19,10 +19,17 @@ _Last update: 2026-12-16 (cloud session)._ Read CLAUDE.md first for standing rul
 - Gate: `:fabric:build` + `:fabric:runGametest` 64/64 on 1.21.9 and on 1.21.10 (JDK 21).
 - Jar: `fabric/build/libs/tradeoptimizer-fabric-1.7.2+mc1.21.9.jar`.
 
+### 2026-12-15 local: built + deployed, awaiting Tom's live playtest
+
+- Local build OK (JDK 25 toolchain, release 21). Jar sha256 prefix `9cdec3586f170325`.
+- `TP 1.21.9` profile: 1.3.2 jar swapped for 1.7.2+mc1.21.9.
+- New `TP 1.21.10` profile (dir `tradepicker-playtest\mc1.21.10`, loader 0.19.3, Fabric API
+  0.138.4+1.21.10, ModMenu 16.0.1, same cluster jar). Setup script has a 1.21.10 row now.
+  Needs a Creative "New World" on first launch. TP Lab/autopilot don't cover 1.21.9-10.
+
 ### Next steps (in order)
 
-1. Build locally, deploy to the TP 1.21.9 profile, run the live playtest suite
-   (cure discount, level-up, reopen; also on 1.21.10).
+1. Tom's live playtest on TP 1.21.9 and TP 1.21.10 (cure discount, level-up, reopen).
 2. On pass: land on `backport/1.21.9` (its history doesn't share this base: merge with
    `-s ours` to keep it fast-forward, no force-push) — with the user's OK.
 3. Release `1.7.2+mc1.21.9` (tags 1.21.9 + 1.21.10); user removes the 1.21.11 tag from 1.3.2
