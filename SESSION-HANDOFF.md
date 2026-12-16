@@ -29,7 +29,8 @@ _Last update: 2026-12-16 (cloud session)._ Read CLAUDE.md first for standing rul
 
 ### Next steps (in order)
 
-1. Tom's live playtest on TP 1.21.9 and TP 1.21.10 (cure discount, level-up, reopen).
+1. TP Lab sweep on 1.21.9 + 1.21.10 (lab now supports both; see tradepicker-playtest\HANDOFF.md
+   session 12): `python lab.py --sweep all 1.7.2 1.21.9,1.21.10,1.21.11`, then read the reports.
 2. On pass: land on `backport/1.21.9` (its history doesn't share this base: merge with
    `-s ours` to keep it fast-forward, no force-push) — with the user's OK.
 3. Release `1.7.2+mc1.21.9` (tags 1.21.9 + 1.21.10); user removes the 1.21.11 tag from 1.3.2
