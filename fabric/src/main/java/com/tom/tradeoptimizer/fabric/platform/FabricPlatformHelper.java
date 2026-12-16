@@ -3,7 +3,7 @@ package com.tom.tradeoptimizer.fabric.platform;
 import com.tom.tradeoptimizer.mixin.AbstractVillagerAccessor;
 import com.tom.tradeoptimizer.platform.IPlatformHelper;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 import java.nio.file.Path;

@@ -5,13 +5,14 @@ import com.tom.tradeoptimizer.trade.OfferFactory;
 import com.tom.tradeoptimizer.trade.TradeKey;
 import com.tom.tradeoptimizer.villager.ProfileController;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 import java.util.List;
@@ -35,18 +36,18 @@ public class TradeOrderGameTest {
                 .withLevel(1));
 
         List<AvailableTrade> available = OfferFactory.enumerate(level, villager, 1);
-        helper.assertTrue(available.size() >= 2, "farmer level 1 needs >=2 trade options");
+        helper.assertTrue(available.size() >= 2, Component.literal("farmer level 1 needs >=2 trade options"));
         TradeKey first = available.get(1).key();
         TradeKey second = available.get(0).key();
 
         ProfileController.onPickerSubmit(MockPlayers.near(helper), villager.getUUID(), 1, List.of(first, second));
 
         MerchantOffers offers = villager.getOffers();
-        helper.assertTrue(offers.size() == 2, "expected the two picked trades, got " + offers.size());
+        helper.assertTrue(offers.size() == 2, Component.literal("expected the two picked trades, got " + offers.size()));
         helper.assertTrue(offers.get(0).getBaseCostA().getItem() == available.get(1).previewOffer().getBaseCostA().getItem(),
-                "the first-clicked trade should be listed first");
+                Component.literal("the first-clicked trade should be listed first"));
         helper.assertTrue(offers.get(1).getBaseCostA().getItem() == available.get(0).previewOffer().getBaseCostA().getItem(),
-                "the second-clicked trade should be listed second");
+                Component.literal("the second-clicked trade should be listed second"));
         helper.succeed();
     }
 }

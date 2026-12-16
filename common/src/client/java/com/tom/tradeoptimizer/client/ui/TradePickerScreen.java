@@ -18,7 +18,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -116,7 +116,7 @@ public final class TradePickerScreen extends Screen {
         cardTooltips.clear();
         cardSearch.clear();
         ownedIndices.clear();
-        Set<Identifier> ownedIds = new HashSet<>();
+        Set<ResourceLocation> ownedIds = new HashSet<>();
         for (var key : data.ownedKeys()) ownedIds.add(key.id());
         for (int i = 0; i < data.available().size(); i++) {
             AvailableTrade trade = data.available().get(i);
@@ -226,7 +226,7 @@ public final class TradePickerScreen extends Screen {
     }
 
     private static <T> String holderId(Holder<T> h) {
-        return h.unwrapKey().map(k -> k.identifier().toString()).orElse("");
+        return h.unwrapKey().map(k -> k.location().toString()).orElse("");
     }
 
     private void rebuildFilter(String query) {
@@ -493,10 +493,10 @@ public final class TradePickerScreen extends Screen {
      * HEADLINE mode), else the first one (the only enchantment in SINGLE mode).
      */
     private static Holder<Enchantment> gearLead(TradeKey key, ItemEnchantments enchants) {
-        Optional<Identifier> headline = OfferFactory.headlineEnchantId(key);
+        Optional<ResourceLocation> headline = OfferFactory.headlineEnchantId(key);
         if (headline.isPresent()) {
             for (Holder<Enchantment> h : enchants.keySet()) {
-                if (h.unwrapKey().map(k -> k.identifier().equals(headline.get())).orElse(false)) {
+                if (h.unwrapKey().map(k -> k.location().equals(headline.get())).orElse(false)) {
                     return h;
                 }
             }

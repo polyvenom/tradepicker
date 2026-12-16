@@ -4,15 +4,16 @@ import com.tom.tradeoptimizer.trade.AvailableTrade;
 import com.tom.tradeoptimizer.trade.OfferFactory;
 import com.tom.tradeoptimizer.trade.TradeKey;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SuspiciousStewEffects;
@@ -61,18 +62,18 @@ public class VariantTradeGameTest {
             ItemStack result = t.previewOffer().getResult();
             if (!result.is(Items.SUSPICIOUS_STEW)) continue;
             stewCards++;
-            helper.assertTrue(stewEffects(result).size() == 1, k.id() + ": card should show exactly one effect");
+            helper.assertTrue(stewEffects(result).size() == 1, Component.literal(k.id() + ": card should show exactly one effect"));
             distinct.add(stewEffects(result).get(0));
 
             Optional<MerchantOffer> o = OfferFactory.generate(level, v, k, 4);
-            helper.assertTrue(o.isPresent(), "generate should regenerate " + k.id());
+            helper.assertTrue(o.isPresent(), Component.literal("generate should regenerate " + k.id()));
             helper.assertTrue(stewEffects(o.get().getResult()).equals(stewEffects(result)),
-                    k.id() + ": regenerated stew effect differs from the card");
+                    Component.literal(k.id() + ": regenerated stew effect differs from the card"));
             helper.assertTrue(o.get().getBaseCostA().getCount() == t.previewOffer().getBaseCostA().getCount(),
-                    k.id() + ": regenerated cost differs from the card");
+                    Component.literal(k.id() + ": regenerated cost differs from the card"));
         }
-        helper.assertTrue(distinct.size() == stewCards, "stew cards must all carry distinct effects");
-        helper.assertTrue(stewCards == 6, "vanilla stew has 6 effects, got " + stewCards);
+        helper.assertTrue(distinct.size() == stewCards, Component.literal("stew cards must all carry distinct effects"));
+        helper.assertTrue(stewCards == 6, Component.literal("vanilla stew has 6 effects, got " + stewCards));
         helper.succeed();
     }
 
@@ -86,21 +87,21 @@ public class VariantTradeGameTest {
             TradeKey k = t.key();
             ItemStack result = t.previewOffer().getResult();
             if (!result.has(DataComponents.DYED_COLOR)) continue;
-            helper.assertTrue(OfferFactory.isDyeKey(k), "dyed card should carry a dye key: " + k.id());
+            helper.assertTrue(OfferFactory.isDyeKey(k), Component.literal("dyed card should carry a dye key: " + k.id()));
             coloursPerItem.computeIfAbsent(result.getItem().toString(), x -> new HashSet<>())
                     .add(result.get(DataComponents.DYED_COLOR).rgb());
 
             Optional<MerchantOffer> o = OfferFactory.generate(level, v, k, 1);
-            helper.assertTrue(o.isPresent(), "generate should regenerate " + k.id());
+            helper.assertTrue(o.isPresent(), Component.literal("generate should regenerate " + k.id()));
             helper.assertTrue(ItemStack.matches(o.get().getResult(), result),
-                    k.id() + ": regenerated item differs from the card");
+                    Component.literal(k.id() + ": regenerated item differs from the card"));
             helper.assertTrue(o.get().getBaseCostA().getCount() == t.previewOffer().getBaseCostA().getCount(),
-                    k.id() + ": regenerated cost differs from the card");
+                    Component.literal(k.id() + ": regenerated cost differs from the card"));
         }
-        helper.assertTrue(!coloursPerItem.isEmpty(), "leatherworker level 1 should offer dyed leather");
+        helper.assertTrue(!coloursPerItem.isEmpty(), Component.literal("leatherworker level 1 should offer dyed leather"));
         for (var e : coloursPerItem.entrySet()) {
             helper.assertTrue(e.getValue().size() == 16,
-                    e.getKey() + ": expected 16 distinct colours, got " + e.getValue().size());
+                    Component.literal(e.getKey() + ": expected 16 distinct colours, got " + e.getValue().size()));
         }
         helper.succeed();
     }

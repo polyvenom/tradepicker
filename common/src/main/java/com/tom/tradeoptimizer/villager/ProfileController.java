@@ -16,11 +16,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerData;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.npc.villager.VillagerTrades;
-import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerTrades;
+import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.inventory.MerchantMenu;
@@ -30,9 +30,7 @@ import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.permissions.Permission;
-import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -58,12 +56,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ProfileController {
     private ProfileController() {}
 
-    /** Op-equivalent: command permission level 2 (GAMEMASTERS). */
-    private static final Permission OP_PERMISSION =
-            new Permission.HasCommandLevel(PermissionLevel.GAMEMASTERS);
-
+    /** Op-equivalent: command permission level 2. */
     private static boolean isOp(ServerPlayer player) {
-        return player.permissions().hasPermission(OP_PERMISSION);
+        return player.hasPermissions(2);
     }
 
     /** Reach leeway past the player's entity interaction range — what vanilla allows an open container. */
@@ -79,7 +74,7 @@ public final class ProfileController {
      */
     static boolean canAct(ServerPlayer player, Villager villager) {
         if (!villager.isAlive() || villager.level() != player.level()) return false;
-        if (!player.isWithinEntityInteractionRange(villager, REACH_LEEWAY)) return false;
+        if (!player.canInteractWithEntity(villager, REACH_LEEWAY)) return false;
         var trader = villager.getTradingPlayer();
         return trader == null || trader == player;
     }
@@ -135,7 +130,7 @@ public final class ProfileController {
         int merchantLevel = data.level();
         VillagerProfession prof = data.profession().value();
         String profName = BuiltInRegistries.VILLAGER_PROFESSION.getResourceKey(prof)
-                .map(k -> k.identifier().toString()).orElse("minecraft:none");
+                .map(k -> k.location().toString()).orElse("minecraft:none");
 
         if (leaveToVanilla(player, villager)) {
             return true; // PASS to vanilla
@@ -271,7 +266,7 @@ public final class ProfileController {
         }
         VillagerProfession prof = villager.getVillagerData().profession().value();
         String profName = BuiltInRegistries.VILLAGER_PROFESSION.getResourceKey(prof)
-                .map(k -> k.identifier().toString()).orElse("minecraft:none");
+                .map(k -> k.location().toString()).orElse("minecraft:none");
 
         // Ownership first: it's cheap, and nothing below should run for someone who may not edit.
         VillagerProfileState state = VillagerProfileState.get(sl);
@@ -322,11 +317,11 @@ public final class ProfileController {
             TradeOptimizer.LOGGER.error("[submit] enumeration failed for {} level {}", profName, level, e);
             return;
         }
-        Set<Identifier> validIds = new HashSet<>();
+        Set<ResourceLocation> validIds = new HashSet<>();
         for (AvailableTrade t : available) validIds.add(t.key().id());
 
         List<TradeKey> validatedPicks = new ArrayList<>(picks.size());
-        Set<Identifier> seen = new HashSet<>();
+        Set<ResourceLocation> seen = new HashSet<>();
         for (TradeKey k : picks) {
             if (!validIds.contains(k.id())) {
                 TradeOptimizer.LOGGER.warn("[submit] dropped invalid pick {} for {} level {}", k.id(), profName, level);
@@ -654,7 +649,7 @@ public final class ProfileController {
      * flat listing keys are level-scoped and never collide across levels (issue #7).
      */
     static List<TradeKey> ownedTradeKeys(VillagerProfile profile, List<AvailableTrade> available) {
-        Set<Identifier> pickedIds = new HashSet<>();
+        Set<ResourceLocation> pickedIds = new HashSet<>();
         for (List<TradeKey> picks : profile.picks().values()) {
             for (TradeKey k : picks) pickedIds.add(k.id());
         }
@@ -687,7 +682,7 @@ public final class ProfileController {
     static List<AvailableTrade> effectiveAvailable(List<AvailableTrade> available,
                                                    List<TradeKey> ownedKeys, int picksRequired) {
         if (!TradeOptimizerConfig.get().hidePickedTrades() || ownedKeys.isEmpty()) return available;
-        Set<Identifier> hide = new HashSet<>();
+        Set<ResourceLocation> hide = new HashSet<>();
         for (TradeKey k : ownedKeys) hide.add(k.id());
         List<AvailableTrade> out = new ArrayList<>();
         for (AvailableTrade t : available) {

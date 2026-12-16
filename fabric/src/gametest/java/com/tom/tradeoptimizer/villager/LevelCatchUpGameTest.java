@@ -2,8 +2,9 @@ package com.tom.tradeoptimizer.villager;
 
 import com.tom.tradeoptimizer.trade.TradeKey;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.ItemStack;
@@ -30,7 +31,7 @@ public class LevelCatchUpGameTest {
         profile.setPicks(2, dummyPicks());
 
         helper.assertValueEqual(ProfileController.firstUnfilledLevel(profile, 4), 3,
-                "level with a gap below the current one");
+                Component.literal("level with a gap below the current one"));
 
         helper.succeed();
     }
@@ -41,7 +42,7 @@ public class LevelCatchUpGameTest {
         VillagerProfile profile = VillagerProfile.fresh(UUID.randomUUID(), "minecraft:librarian");
 
         helper.assertValueEqual(ProfileController.firstUnfilledLevel(profile, 3), 1,
-                "first unfilled level of an empty profile");
+                Component.literal("first unfilled level of an empty profile"));
 
         helper.succeed();
     }
@@ -53,7 +54,7 @@ public class LevelCatchUpGameTest {
         for (int lvl = 1; lvl <= 3; lvl++) profile.setPicks(lvl, dummyPicks());
 
         helper.assertValueEqual(ProfileController.firstUnfilledLevel(profile, 3), -1,
-                "first unfilled level when every level is picked");
+                Component.literal("first unfilled level when every level is picked"));
 
         helper.succeed();
     }
@@ -66,14 +67,14 @@ public class LevelCatchUpGameTest {
         profile.setPicks(2, dummyPicks());
 
         helper.assertValueEqual(ProfileController.firstUnfilledLevel(profile, 3), 3,
-                "first unfilled level when level 1 is legacy");
+                Component.literal("first unfilled level when level 1 is legacy"));
 
         helper.succeed();
     }
 
     /** The scan only cares whether a level's list is non-empty, so the ids need not resolve. */
     private static List<TradeKey> dummyPicks() {
-        return List.of(new TradeKey(Identifier.withDefaultNamespace("test_trade")));
+        return List.of(new TradeKey(ResourceLocation.withDefaultNamespace("test_trade")));
     }
 
     private static MerchantOffer dummyOffer() {

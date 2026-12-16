@@ -3,7 +3,7 @@ package com.tom.tradeoptimizer.mixin;
 import com.tom.tradeoptimizer.TradeOptimizer;
 import com.tom.tradeoptimizer.villager.VillagerProfileState;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Villager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -28,8 +28,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class VillagerLevelUpMixin {
 
     @Inject(method = "increaseMerchantCareer", at = @At("HEAD"), cancellable = true)
-    private void tradeoptimizer$holdLevelUntilPicked(ServerLevel level, CallbackInfo ci) {
+    private void tradeoptimizer$holdLevelUntilPicked(CallbackInfo ci) {
         Villager self = (Villager) (Object) this;
+        // 1.21.9/1.21.10: increaseMerchantCareer() takes no ServerLevel (1.21.11 added it).
+        if (!(self.level() instanceof ServerLevel level)) return;
         if (VillagerProfileState.get(level).get(self.getUUID()) == null) return;
         TradeOptimizer.LOGGER.debug("[levelup] holding {} at level {} until the player picks",
                 self.getUUID(), self.getVillagerData().level());

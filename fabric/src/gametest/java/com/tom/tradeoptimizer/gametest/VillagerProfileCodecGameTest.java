@@ -13,7 +13,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,10 +38,10 @@ public class VillagerProfileCodecGameTest {
 
         Map<Integer, List<TradeKey>> picks = new HashMap<>();
         picks.put(1, List.of(
-                new TradeKey(Identifier.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald")),
-                new TradeKey(Identifier.fromNamespaceAndPath("tradeoptimizer", "book/minecraft/sharpness"))));
+                new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald")),
+                new TradeKey(ResourceLocation.fromNamespaceAndPath("tradeoptimizer", "book/minecraft/sharpness"))));
         picks.put(2, List.of(
-                new TradeKey(Identifier.fromNamespaceAndPath("minecraft", "farmer_pumpkin_for_emerald"))));
+                new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_pumpkin_for_emerald"))));
 
         MerchantOffer offerA = new MerchantOffer(new ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
         MerchantOffer offerB = new MerchantOffer(new ItemCost(Items.EMERALD, 3), new ItemStack(Items.BREAD, 6), 12, 1, 0.05f);
@@ -54,7 +54,7 @@ public class VillagerProfileCodecGameTest {
         assertRoundTrips(helper, ops, full, "full profile");
 
         Map<Integer, List<TradeKey>> picksOnly = new HashMap<>();
-        picksOnly.put(1, List.of(new TradeKey(Identifier.fromNamespaceAndPath("minecraft", "farmer_potato_for_emerald"))));
+        picksOnly.put(1, List.of(new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_potato_for_emerald"))));
         VillagerProfile ownerless = new VillagerProfile(
                 UUID.randomUUID(), "minecraft:farmer", Optional.empty(), picksOnly, new HashMap<>());
         assertRoundTrips(helper, ops, ownerless, "ownerless profile");
@@ -75,8 +75,8 @@ public class VillagerProfileCodecGameTest {
         RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
 
         Map<Integer, List<TradeKey>> picks = new HashMap<>();
-        picks.put(1, List.of(new TradeKey(Identifier.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald"))));
-        picks.put(2, List.of(new TradeKey(Identifier.fromNamespaceAndPath("minecraft", "farmer_pumpkin_for_emerald"))));
+        picks.put(1, List.of(new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald"))));
+        picks.put(2, List.of(new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_pumpkin_for_emerald"))));
         VillagerProfile profile = new VillagerProfile(
                 UUID.randomUUID(), "minecraft:farmer", Optional.empty(), picks, new HashMap<>());
 
@@ -113,11 +113,11 @@ public class VillagerProfileCodecGameTest {
 
         VillagerProfile profileA = new VillagerProfile(UUID.randomUUID(), "minecraft:farmer",
                 Optional.empty(), Map.of(1, List.of(
-                        new TradeKey(Identifier.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald")))),
+                        new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald")))),
                 new HashMap<>());
         VillagerProfile profileB = new VillagerProfile(UUID.randomUUID(), "minecraft:librarian",
                 Optional.empty(), Map.of(1, List.of(
-                        new TradeKey(Identifier.fromNamespaceAndPath("minecraft", "librarian_paper_for_emerald")))),
+                        new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "librarian_paper_for_emerald")))),
                 new HashMap<>());
 
         Tag encodedA = VillagerProfile.CODEC.encodeStart(ops, profileA).getOrThrow();
@@ -128,7 +128,8 @@ public class VillagerProfileCodecGameTest {
         rawList.add(StringTag.valueOf("garbage"));
         rawList.add(encodedB);
 
-        DataResult<VillagerProfileState> result = VillagerProfileState.TYPE.codec().parse(ops, rawList);
+        // 1.21.9: SavedDataType.codec() is a Context -> Codec function; the Supplier-built TYPE ignores the context.
+        DataResult<VillagerProfileState> result = VillagerProfileState.TYPE.codec().apply(null).parse(ops, rawList);
         check(helper, result.result().isPresent(),
                 "a single corrupt profile took the whole store down with it");
 

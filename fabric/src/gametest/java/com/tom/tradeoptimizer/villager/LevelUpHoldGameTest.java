@@ -5,15 +5,16 @@ import com.tom.tradeoptimizer.trade.AvailableTrade;
 import com.tom.tradeoptimizer.trade.OfferFactory;
 import com.tom.tradeoptimizer.trade.TradeKey;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerData;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,11 +36,11 @@ public class LevelUpHoldGameTest {
 
         villager.setVillagerXp(0);
         helper.assertFalse(ProfileController.isDueToLevelUp(villager),
-                "a villager with no XP is not due to level up");
+                Component.literal("a villager with no XP is not due to level up"));
 
         villager.setVillagerXp(VillagerData.getMaxXpPerLevel(1));
         helper.assertTrue(ProfileController.isDueToLevelUp(villager),
-                "a villager at the level-1 XP bar is due to level up");
+                Component.literal("a villager at the level-1 XP bar is due to level up"));
 
         helper.succeed();
     }
@@ -51,7 +52,7 @@ public class LevelUpHoldGameTest {
         villager.setVillagerXp(Integer.MAX_VALUE / 2);
 
         helper.assertFalse(ProfileController.isDueToLevelUp(villager),
-                "a master villager can't level up regardless of XP");
+                Component.literal("a master villager can't level up regardless of XP"));
 
         helper.succeed();
     }
@@ -66,21 +67,21 @@ public class LevelUpHoldGameTest {
 
         ProfileController.onPickerSubmit(owner, villagerId, 1, firstTwoPicks(level, villager, 1, helper));
         helper.assertValueEqual(villager.getVillagerData().level(), 1,
-                "rank after picking level 1");
+                Component.literal("rank after picking level 1"));
 
         // Bank the XP vanilla would have levelled on. The mixin holds the rank, so it only moves
         // when the player picks for it.
         villager.setVillagerXp(VillagerData.getMaxXpPerLevel(1));
         helper.assertValueEqual(villager.getVillagerData().level(), 1,
-                "rank while the level-up is held");
+                Component.literal("rank while the level-up is held"));
 
         ProfileController.onPickerSubmit(owner, villagerId, 2, firstTwoPicks(level, villager, 2, helper));
         helper.assertValueEqual(villager.getVillagerData().level(), 2,
-                "rank after picking the pending level");
+                Component.literal("rank after picking the pending level"));
 
         VillagerProfile profile = VillagerProfileState.get(level).get(villagerId);
         helper.assertTrue(profile != null && profile.isFilled(2),
-                "the pending level's picks must be stored");
+                Component.literal("the pending level's picks must be stored"));
 
         helper.succeed();
     }
@@ -98,11 +99,11 @@ public class LevelUpHoldGameTest {
 
         ProfileController.onPickerSubmit(owner, villagerId, 2, firstTwoPicks(level, villager, 2, helper));
         helper.assertValueEqual(villager.getVillagerData().level(), 1,
-                "rank after a submit that hadn't earned the level");
+                Component.literal("rank after a submit that hadn't earned the level"));
 
         VillagerProfile profile = VillagerProfileState.get(level).get(villagerId);
         helper.assertTrue(profile != null && !profile.isFilled(2),
-                "picks for an unearned level must not be stored");
+                Component.literal("picks for an unearned level must not be stored"));
 
         helper.succeed();
     }
@@ -132,14 +133,14 @@ public class LevelUpHoldGameTest {
         // Earn the master rank, then ask for its picker the way onInteract does.
         villager.setVillagerXp(VillagerData.getMaxXpPerLevel(4));
         helper.assertTrue(ProfileController.isDueToLevelUp(villager),
-                "precondition: the villager should be due for its master rank");
+                Component.literal("precondition: the villager should be due for its master rank"));
 
         ProfileController.sendPicker(owner, villager, profile, 5);
 
         helper.assertValueEqual(villager.getVillagerData().level(), 5,
-                "rank after a no-choice level was auto-progressed");
+                Component.literal("rank after a no-choice level was auto-progressed"));
         helper.assertTrue(profile.isFilled(5),
-                "the auto-progressed rank's picks must be stored");
+                Component.literal("the auto-progressed rank's picks must be stored"));
 
         helper.succeed();
     }
@@ -167,9 +168,9 @@ public class LevelUpHoldGameTest {
         ProfileController.grantRanksAlreadyPicked(level, villager, profile);
 
         helper.assertValueEqual(villager.getVillagerData().level(), 5,
-                "rank of a stuck villager after the rescue");
+                Component.literal("rank of a stuck villager after the rescue"));
         helper.assertTrue(villager.getOffers().size() > offersBefore,
-                "the rescued rank's stored picks must reach the offer list");
+                Component.literal("the rescued rank's stored picks must reach the offer list"));
 
         helper.succeed();
     }
@@ -189,13 +190,13 @@ public class LevelUpHoldGameTest {
         // Earned but not picked: the picker has to run for it, not the rescue.
         villager.setVillagerXp(VillagerData.getMaxXpPerLevel(2));
         ProfileController.grantRanksAlreadyPicked(level, villager, profile);
-        helper.assertValueEqual(villager.getVillagerData().level(), 2, "rank with the next rank unpicked");
+        helper.assertValueEqual(villager.getVillagerData().level(), 2, Component.literal("rank with the next rank unpicked"));
 
         // Picked but not earned: no rank without the XP for it.
         profile.setPicks(3, firstTwoPicks(level, villager, 3, helper));
         villager.setVillagerXp(0);
         ProfileController.grantRanksAlreadyPicked(level, villager, profile);
-        helper.assertValueEqual(villager.getVillagerData().level(), 2, "rank with the next rank unearned");
+        helper.assertValueEqual(villager.getVillagerData().level(), 2, Component.literal("rank with the next rank unearned"));
 
         helper.succeed();
     }
@@ -207,20 +208,20 @@ public class LevelUpHoldGameTest {
 
         villager.setVillagerXp(0);
         helper.assertFalse(ProfileController.grantPendingLevel(villager, 3),
-                "no grant before the XP is earned");
+                Component.literal("no grant before the XP is earned"));
 
         villager.setVillagerXp(VillagerData.getMaxXpPerLevel(2));
         helper.assertFalse(ProfileController.grantPendingLevel(villager, 2),
-                "no grant for the rank the villager already holds");
+                Component.literal("no grant for the rank the villager already holds"));
         helper.assertFalse(ProfileController.grantPendingLevel(villager, 4),
-                "no grant for a rank two steps ahead");
+                Component.literal("no grant for a rank two steps ahead"));
         helper.assertValueEqual(villager.getVillagerData().level(), 2,
-                "rank after the rejected grants");
+                Component.literal("rank after the rejected grants"));
 
         helper.assertTrue(ProfileController.grantPendingLevel(villager, 3),
-                "grant for the earned next rank");
+                Component.literal("grant for the earned next rank"));
         helper.assertValueEqual(villager.getVillagerData().level(), 3,
-                "rank after the accepted grant");
+                Component.literal("rank after the accepted grant"));
 
         helper.succeed();
     }
@@ -240,7 +241,7 @@ public class LevelUpHoldGameTest {
                                                 int merchantLevel, GameTestHelper helper) {
         List<AvailableTrade> available = OfferFactory.enumerate(level, villager, merchantLevel);
         helper.assertTrue(available.size() >= 2,
-                "farmer level " + merchantLevel + " needs >=2 trade options (got " + available.size() + ")");
+                Component.literal("farmer level " + merchantLevel + " needs >=2 trade options (got " + available.size() + ")"));
         List<TradeKey> picks = new ArrayList<>();
         picks.add(available.get(0).key());
         picks.add(available.get(1).key());

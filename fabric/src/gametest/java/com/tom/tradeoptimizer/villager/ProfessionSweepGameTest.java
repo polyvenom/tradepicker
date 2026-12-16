@@ -14,10 +14,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.gossip.GossipType;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerData;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -127,7 +127,7 @@ public class ProfessionSweepGameTest {
             String who = name(prof);
             try {
                 VillagerProfile profile = VillagerProfile.fresh(villager.getUUID(),
-                        prof.identifier().toString(), player.getUUID());
+                        prof.location().toString(), player.getUUID());
                 state.update(profile);
 
                 for (int lvl = 1; lvl <= MAX_LEVEL; lvl++) {
@@ -214,7 +214,7 @@ public class ProfessionSweepGameTest {
 
     /** Registry order isn't guaranteed; sort so a failure report reads the same every run. */
     private static <T> List<ResourceKey<T>> sortedKeys(java.util.Set<ResourceKey<T>> keys) {
-        return keys.stream().sorted(java.util.Comparator.comparing(k -> k.identifier().toString())).toList();
+        return keys.stream().sorted(java.util.Comparator.comparing(k -> k.location().toString())).toList();
     }
 
     private static Villager spawn(GameTestHelper helper, ResourceKey<VillagerProfession> prof,
@@ -254,7 +254,7 @@ public class ProfessionSweepGameTest {
     }
 
     private static String name(ResourceKey<?> key) {
-        return key.identifier().getPath();
+        return key.location().getPath();
     }
 
     private static void report(GameTestHelper helper, List<String> problems, String summary) {

@@ -12,9 +12,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -65,7 +65,7 @@ public class BookPricingGameTest {
                         if (granted.isEmpty()) {
                             problems.add(card.key().id() + " L" + lvl + ": not regenerated");
                         } else if (!samePrice(card.previewOffer(), granted.get())) {
-                            problems.add(card.key().id() + " " + type.identifier().getPath() + " L" + lvl + ": card "
+                            problems.add(card.key().id() + " " + type.location().getPath() + " L" + lvl + ": card "
                                     + price(card.previewOffer()) + ", charged " + price(granted.get()));
                         }
                     }
@@ -93,7 +93,7 @@ public class BookPricingGameTest {
                     for (int lvl = 1; lvl <= 5; lvl++) {
                         for (AvailableTrade card : OfferFactory.enumerate(level, v, lvl)) {
                             if (OfferFactory.isBookKey(card.key()) && singleLevel(card.previewOffer().getResult())) {
-                                prices.computeIfAbsent(type.identifier().getPath() + " " + card.key().id(), k -> new ArrayList<>())
+                                prices.computeIfAbsent(type.location().getPath() + " " + card.key().id(), k -> new ArrayList<>())
                                         .add(card.previewOffer().getItemCostA().count());
                             }
                         }
@@ -129,16 +129,16 @@ public class BookPricingGameTest {
                     if (!OfferFactory.isBookKey(card.key())) continue;
                     books++;
                     String key = card.key().id().toString();
-                    if (seen.merge(key, 1, Integer::sum) > 1) problems.add(type.identifier().getPath() + " L" + lvl + ": duplicate card " + key);
+                    if (seen.merge(key, 1, Integer::sum) > 1) problems.add(type.location().getPath() + " L" + lvl + ": duplicate card " + key);
                     ItemEnchantments stored = card.previewOffer().getResult()
                             .getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
                     String sold = stored.entrySet().stream()
-                            .map(e -> e.getKey().unwrapKey().map(k -> k.identifier().getPath()).orElse("?") + " " + e.getIntValue())
+                            .map(e -> e.getKey().unwrapKey().map(k -> k.location().getPath()).orElse("?") + " " + e.getIntValue())
                             .reduce((x, y) -> x + ", " + y).orElse("nothing");
                     // key path: book/<level>/<ns>/<path>
                     String[] parts = card.key().id().getPath().split("/", 4);
                     String expected = parts[3] + " " + parts[1];
-                    if (!sold.equals(expected)) problems.add(type.identifier().getPath() + " L" + lvl + ": card " + key + " sells " + sold);
+                    if (!sold.equals(expected)) problems.add(type.location().getPath() + " L" + lvl + ": card " + key + " sells " + sold);
                 }
             }
             v.discard();

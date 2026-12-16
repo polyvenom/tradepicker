@@ -1,7 +1,7 @@
 package com.tom.tradeoptimizer.villager;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Villager;
 
 /**
  * Opens the trade screen exactly as a right-click does after picking is done.

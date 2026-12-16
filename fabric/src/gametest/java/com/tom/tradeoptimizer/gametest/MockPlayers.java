@@ -10,7 +10,6 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.phys.Vec3;
 
@@ -52,10 +51,10 @@ public final class MockPlayers {
 
     /**
      * Grant op (permission level 4) by writing the ops list directly: the GameTestServer's default
-     * operator level can sit below the GAMEMASTERS threshold, so PlayerList.op() isn't deterministic.
+     * operator level can sit below the hasPermissions(2) threshold, so PlayerList.op() isn't deterministic.
      */
     public static void op(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
-        server.getPlayerList().getOps().add(new ServerOpListEntry(player.nameAndId(), LevelBasedPermissionSet.OWNER, false));
+        server.getPlayerList().getOps().add(new ServerOpListEntry(player.nameAndId(), 4, false));
     }
 }

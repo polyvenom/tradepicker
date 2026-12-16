@@ -5,15 +5,16 @@ import com.tom.tradeoptimizer.trade.AvailableTrade;
 import com.tom.tradeoptimizer.trade.OfferFactory;
 import com.tom.tradeoptimizer.trade.TradeKey;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerData;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
@@ -47,7 +48,7 @@ public class TickedLevelUpGameTest {
 
         helper.runAtTickTime(AFTER_QUEUED_LEVEL_UP, () -> {
             helper.assertValueEqual(villager.getVillagerData().level(), 2,
-                    "an unmanaged villager's rank after its queued level-up");
+                    Component.literal("an unmanaged villager's rank after its queued level-up"));
             helper.succeed();
         });
     }
@@ -65,9 +66,9 @@ public class TickedLevelUpGameTest {
 
         helper.runAtTickTime(AFTER_QUEUED_LEVEL_UP, () -> {
             helper.assertValueEqual(villager.getVillagerData().level(), 1,
-                    "a managed villager's rank after the queued level-up fired");
+                    Component.literal("a managed villager's rank after the queued level-up fired"));
             helper.assertTrue(ProfileController.isDueToLevelUp(villager),
-                    "the held level-up must still be due, so the next right-click offers it");
+                    Component.literal("the held level-up must still be due, so the next right-click offers it"));
             helper.succeed();
         });
     }
@@ -90,11 +91,11 @@ public class TickedLevelUpGameTest {
         // Back on the merchant screen, then Reset, as a player does.
         villager.setTradingPlayer(player);
         ProfileController.onReset(player, villager.getUUID());
-        helper.assertValueEqual(villager.getVillagerData().level(), 1, "rank straight after reset");
+        helper.assertValueEqual(villager.getVillagerData().level(), 1, Component.literal("rank straight after reset"));
 
         helper.runAtTickTime(AFTER_QUEUED_LEVEL_UP, () -> {
             helper.assertValueEqual(villager.getVillagerData().level(), 1,
-                    "a reset villager's rank after the queued level-up fired");
+                    Component.literal("a reset villager's rank after the queued level-up fired"));
             helper.succeed();
         });
     }

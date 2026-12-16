@@ -45,7 +45,7 @@ technical substance, drop fluff.
 ## Branch map
 
 - `master` — current MC line (26.2, v1.3.0 released; Fabric+NeoForge).
-- `backport/<ver>` — one branch per 1.21.x Fabric cluster: `1.21.9` (= 1.21.9-1.21.11),
+- `backport/<ver>` — one branch per 1.21.x Fabric cluster: `1.21.9` (= 1.21.9-1.21.10), `1.21.11`,
   `1.21.6` (-1.21.8), `1.21.5`, `1.21.4`, `1.21.2` (-1.21.3), `1.21.1`.
 - Backport work order (user decision 2026-07-04): **perfect the 1.21.9-11 cluster first**,
   then the rest in reverse chronological order (1.21.6-8 → 1.21.5 → 1.21.4 → 1.21.2-3 →
