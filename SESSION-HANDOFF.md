@@ -1,5 +1,37 @@
 # Session handoff — live state
 
+_Last update: 2026-12-16 (cloud session)._ Read CLAUDE.md first for standing rules.
+
+## 2026-12-16 — 1.21.9-1.21.10 line rebuilt on 1.7.2 (branch `wip/1.21.9-1.7.2`)
+
+- Why: the published 1.21.9-1.21.10 jar was 1.3.2 (Jul 10), from before the discount fix
+  (refresh after the stale-menu teardown in `ProfileController.openMerchant`). Players saw
+  cure/trade discounts on the first open only.
+- How: branched from `backport/1.21.11` (already 1.7.2) and reversed its 1.21.11 retarget:
+  `ResourceLocation` / `.location()`, flat `npc` package, `getOffer(entity, random)`,
+  `hasPermissions(2)`, `canInteractWithEntity`, argument-less `increaseMerchantCareer` in
+  `VillagerLevelUpMixin` (compiles either way, crashes at mixin apply if wrong), and
+  `Component.literal` assert messages in gametests.
+- `fabric.mod.json` range `>=1.21.9 <1.21.11`; 1.21.11 keeps its own jar.
+- New gametest `ReputationPricingGameTest.cureDiscountSurvivesLevelUpAndReopen`: cure via
+  vanilla's reputation event, demand on a level-1 trade, level-up through the picker, reopen
+  with/without close. Fails with the old refresh order (verified), passes with the fix.
+- Gate: `:fabric:build` + `:fabric:runGametest` 64/64 on 1.21.9 and on 1.21.10 (JDK 21).
+- Jar: `fabric/build/libs/tradeoptimizer-fabric-1.7.2+mc1.21.9.jar`.
+
+### Next steps (in order)
+
+1. Build locally, deploy to the TP 1.21.9 profile, run the live playtest suite
+   (cure discount, level-up, reopen; also on 1.21.10).
+2. On pass: land on `backport/1.21.9` (its history doesn't share this base: merge with
+   `-s ours` to keep it fast-forward, no force-push) — with the user's OK.
+3. Release `1.7.2+mc1.21.9` (tags 1.21.9 + 1.21.10); user removes the 1.21.11 tag from 1.3.2
+   on CurseForge and Modrinth.
+4. Same discount-fix check for the NeoForge 26.2 and 26.1.2 jars.
+5. GitHub release v1.3.1 still carries 1.21.2-1.21.6 jars that predate the fix: patch or pull.
+
+---
+
 _Last update: 2026-07-06 (Sonnet 5 session)._ Read CLAUDE.md first for standing rules.
 
 ## Current focus
