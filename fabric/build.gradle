@@ -87,7 +87,7 @@ dependencies {
 	testImplementation "org.junit.jupiter:junit-jupiter"
 
 	// Game-test framework, scoped to the gametest source set; never reaches the release jar.
-	modGametestImplementation "net.fabricmc.fabric-api:fabric-gametest-api-v1:${project.gametest_api_version}"
+	modGametestImplementation fabricApi.module("fabric-gametest-api-v1", project.fabric_api_version)
 }
 
 test {
@@ -108,17 +108,11 @@ processResources {
 	}
 }
 
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
-}
-
+// 1.20.1 runs on Java 17.
 java {
 	withSourcesJar()
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
-
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(25)
+		languageVersion = JavaLanguageVersion.of(17)
 	}
 }
 

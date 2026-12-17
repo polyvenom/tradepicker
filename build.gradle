@@ -2,8 +2,8 @@
 // loader/build plugin (Loom, ModDevGradle) is applied here. Each loader and the shared
 // logic module is its own subproject, declared in settings.gradle:
 //
-//   :common   — loader-agnostic logic, compiled against Mojmapped Minecraft (ModDevGradle / NeoForm)
+//   :common   — loader-agnostic logic, compiled against Mojmapped Minecraft (ModDevGradle legacy-Forge / MCP)
 //   :fabric   — Fabric Loom
-//   :neoforge — ModDevGradle (NeoForge)
+//   :forge    — ModDevGradle legacy-Forge (Forge 47.x)
 //
 // Shared versions live in gradle.properties (visible to every subproject).

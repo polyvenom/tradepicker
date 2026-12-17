@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[4,)"
+loaderVersion = "[47,)"
 license = "CC0-1.0"
 issueTrackerURL = "https://github.com/polyvenom/tradepicker/issues"
 
@@ -12,24 +12,19 @@ authors = "polyvenom"
 displayURL = "https://github.com/polyvenom/tradepicker"
 logoFile = "assets/tradeoptimizer/icon.png"
 
-# NeoForge runs on Mojmaps, so these mixins need no refmap.
-[[mixins]]
-config = "tradeoptimizer.mixins.json"
+# Mixin configs are listed in the jar manifest (MixinConfigs), not here, on Forge 1.20.1.
 
-[[mixins]]
-config = "tradeoptimizer.client.mixins.json"
-
-# NeoForge 21.1.x on MC 1.21/1.21.1.
+# Forge 47.x on MC 1.20.1.
 [[dependencies.tradeoptimizer]]
-modId = "neoforge"
-type = "required"
-versionRange = "[21.1,21.2)"
+modId = "forge"
+mandatory = true
+versionRange = "[47,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.tradeoptimizer]]
 modId = "minecraft"
-type = "required"
-versionRange = "[1.21,1.21.2)"
+mandatory = true
+versionRange = "[1.20.1,1.20.2)"
 ordering = "NONE"
 side = "BOTH"
