@@ -10,7 +10,7 @@ public class BookKeyFormatGameTest {
     @GameTest(template = "fabric-gametest-api-v1:empty")
     public void bookKeyRoundTripsInNewLowercaseFormat(GameTestHelper helper) {
         // 1) Writer produces the level-first, all-lowercase form.
-        ResourceLocation ench = ResourceLocation.fromNamespaceAndPath("minecraft", "feather_falling");
+        ResourceLocation ench = new ResourceLocation("minecraft", "feather_falling");
         TradeKey key = OfferFactory.buildSyntheticBookKey(ench, 3);
         helper.assertTrue(key.id().getPath().equals("book/3/minecraft/feather_falling"),
                 "new book key should be book/3/minecraft/feather_falling, got " + key.id().getPath());
@@ -25,7 +25,7 @@ public class BookKeyFormatGameTest {
                 "parsed level should be 3, got " + (parsed == null ? "?" : parsed.level()));
 
         // 3) Enchant paths may contain slashes (modded). Level-first keeps parsing unambiguous.
-        ResourceLocation slashed = ResourceLocation.fromNamespaceAndPath("somemod", "deep/magic");
+        ResourceLocation slashed = new ResourceLocation("somemod", "deep/magic");
         OfferFactory.SyntheticBookKey parsedSlashed = OfferFactory.parseSyntheticBook(
                 OfferFactory.buildSyntheticBookKey(slashed, 5));
         helper.assertTrue(parsedSlashed != null
@@ -35,11 +35,11 @@ public class BookKeyFormatGameTest {
 
         // 4) Legacy bare form (no level marker) still reads as level 1.
         TradeKey legacy = new TradeKey(
-                ResourceLocation.fromNamespaceAndPath("tradeoptimizer", "book/minecraft/sharpness"));
+                new ResourceLocation("tradeoptimizer", "book/minecraft/sharpness"));
         OfferFactory.SyntheticBookKey parsedLegacy = OfferFactory.parseSyntheticBook(legacy);
         helper.assertTrue(parsedLegacy != null
                         && parsedLegacy.enchantmentId().equals(
-                                ResourceLocation.fromNamespaceAndPath("minecraft", "sharpness"))
+                                new ResourceLocation("minecraft", "sharpness"))
                         && parsedLegacy.level() == 1,
                 "legacy bare book key should parse as level 1");
 

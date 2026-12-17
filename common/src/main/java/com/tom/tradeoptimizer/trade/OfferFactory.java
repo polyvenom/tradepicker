@@ -5,34 +5,26 @@ import com.tom.tradeoptimizer.config.TradeOptimizerConfig;
 import com.tom.tradeoptimizer.config.TradeOptimizerConfig.GearEnchantMode;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.HolderSet;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerTrades;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.DyeableLeatherItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 
 import java.util.ArrayList;
@@ -58,8 +50,10 @@ import java.util.function.Predicate;
  *   tradeoptimizer:listing/&lt;merchantLevel&gt;/&lt;index&gt; — flat trade by pool position
  *   tradeoptimizer:book/&lt;level&gt;/&lt;ench_ns&gt;/&lt;ench_path&gt; — expanded book card
  *
- * With the Villager Trade Rebalance experiment enabled vanilla draws from
- * {@link VillagerTrades#EXPERIMENTAL_TRADES}; we mirror that so the picker shows the real pool.
+ * 1.20.1: no data components (enchantments, potions and dye colour live in item NBT), no
+ * data-driven enchantments (the ENCHANTMENT registry is static), no ItemCost (offers take
+ * ItemStacks) and no trade-rebalance experiment (added in 1.20.2). Enchantments are still
+ * handled as Holders: {@link #hold} returns the registry's own reference, so equality holds.
  */
 public final class OfferFactory {
     private OfferFactory() {}
@@ -92,13 +86,24 @@ public final class OfferFactory {
     }
 
     private static Int2ObjectMap<VillagerTrades.ItemListing[]> tradeMap(ServerLevel level, VillagerProfession prof) {
-        Map<VillagerProfession, Int2ObjectMap<VillagerTrades.ItemListing[]>> source =
-                level.enabledFeatures().contains(FeatureFlags.TRADE_REBALANCE)
-                        ? VillagerTrades.EXPERIMENTAL_TRADES
-                        : VillagerTrades.TRADES;
-        Int2ObjectMap<VillagerTrades.ItemListing[]> map = source.get(prof);
-        // The experimental table only covers some professions; vanilla falls back too.
-        return map != null ? map : VillagerTrades.TRADES.get(prof);
+        return VillagerTrades.TRADES.get(prof);
+    }
+
+    /** The registry's reference holder for {@code ench} (the ENCHANTMENT registry is static on 1.20.1). */
+    private static Holder<Enchantment> hold(Enchantment ench) {
+        return BuiltInRegistries.ENCHANTMENT.wrapAsHolder(ench);
+    }
+
+    /** Enchantments on {@code stack}, stored ones for an enchanted book, in NBT order. */
+    private static Map<Holder<Enchantment>, Integer> enchantsOf(ItemStack stack) {
+        Map<Holder<Enchantment>, Integer> out = new LinkedHashMap<>();
+        EnchantmentHelper.getEnchantments(stack).forEach((e, lvl) -> out.put(hold(e), lvl));
+        return out;
+    }
+
+    /** Dyed leather: vanilla's leatherworker trades dye it with random dyes. */
+    private static boolean isDyed(ItemStack stack) {
+        return stack.getItem() instanceof DyeableLeatherItem d && d.hasCustomColor(stack);
     }
 
     /** The raw listing array for a (profession, level), or null when the pool has none. */
@@ -115,8 +120,6 @@ public final class OfferFactory {
             TradeOptimizer.LOGGER.warn("No trade listings for {} level {}", prof, merchantLevel);
             return out;
         }
-        HolderLookup.Provider registries = level.registryAccess();
-
         for (int i = 0; i < listings.length; i++) {
             TradeKey flatKey = buildListingKey(merchantLevel, i);
             try {
@@ -127,15 +130,15 @@ public final class OfferFactory {
                 if (result.is(Items.ENCHANTED_BOOK)) {
                     out.addAll(expandBookTrade(level, villager, listings[i]));
                 } else if (result.is(Items.TIPPED_ARROW)) {
-                    List<AvailableTrade> arrows = expandArrowTrade(villager, preview, registries);
+                    List<AvailableTrade> arrows = expandArrowTrade(villager, preview);
                     if (arrows.isEmpty()) out.add(new AvailableTrade(flatKey, preview));
                     else out.addAll(arrows);
-                } else if (!result.getEnchantments().isEmpty()) {
+                } else if (!enchantsOf(result).isEmpty()) {
                     // Enchanted gear rolls a random enchantment; expand into choosable cards (#4 / #5).
-                    List<AvailableTrade> gear = expandGearTrade(level, villager, preview, registries);
+                    List<AvailableTrade> gear = expandGearTrade(level, villager, preview);
                     if (gear.isEmpty()) out.add(new AvailableTrade(flatKey, preview));
                     else out.addAll(gear);
-                } else if (result.has(DataComponents.DYED_COLOR)) {
+                } else if (isDyed(result)) {
                     // Dyed leather rolls random dyes; one card per dye colour (#14).
                     // Suspicious stew needs nothing: one fixed-effect listing per effect.
                     out.addAll(expandDyeTrade(villager, preview));
@@ -231,9 +234,8 @@ public final class OfferFactory {
     /**
      * The enchantments a book listing can roll, in the order its own random pick indexes them.
      *
-     * Read from the listing rather than assumed (#16): librarian listings draw from
-     * #minecraft:tradeable, but under the rebalance each biome uses its own tag and a datapack can
-     * retag any of them. Probed by steering the pick to index 0, 1, 2... and reading back what was
+     * Read from the listing rather than assumed (#16): on 1.20.1 vanilla draws from every
+     * isTradeable() enchantment in registry order, but a mod can add its own book listings. Probed by steering the pick to index 0, 1, 2... and reading back what was
      * rolled; an index past the end clamps to the last entry, so a repeat marks the end.
      */
     private static List<Holder<Enchantment>> bookPool(ServerLevel level, Villager villager,
@@ -288,14 +290,14 @@ public final class OfferFactory {
     /** The one enchantment stored on an enchanted book, or null. */
     private static Holder<Enchantment> storedEnchantment(ItemStack book) {
         if (!book.is(Items.ENCHANTED_BOOK)) return null;
-        var stored = book.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+        Map<Holder<Enchantment>, Integer> stored = enchantsOf(book);
         return stored.size() == 1 ? stored.keySet().iterator().next() : null;
     }
 
     /** The level {@code offer} sells {@code ench} at, or 0 when it sells anything else. */
     private static int soldLevel(MerchantOffer offer, Holder<Enchantment> ench) {
         if (offer == null || !ench.equals(storedEnchantment(offer.getResult()))) return 0;
-        return offer.getResult().getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(ench);
+        return enchantsOf(offer.getResult()).getOrDefault(ench, 0);
     }
 
     /** Does this offer sell exactly {@code ench} at {@code lvl}? Cards must sell what they say. */
@@ -352,20 +354,18 @@ public final class OfferFactory {
     private record EnchPick(Holder<Enchantment> ench, int level) {}
 
     /** Cost/shape carried over from the vanilla gear / tipped-arrow listing's min preview. */
-    private record GearTemplateInfo(ItemCost costA, Optional<ItemCost> costB, int count,
+    private record GearTemplateInfo(ItemStack costA, ItemStack costB, int count,
                                     int maxUses, int xp, float priceMultiplier) {
         static GearTemplateInfo from(MerchantOffer o) {
-            return new GearTemplateInfo(o.getItemCostA(), o.getItemCostB(), o.getResult().getCount(),
+            // Base cost: getCostA() already folds in demand and special-price discounts.
+            return new GearTemplateInfo(o.getBaseCostA().copy(), o.getCostB().copy(), o.getResult().getCount(),
                     o.getMaxUses(), o.getXp(), o.getPriceMultiplier());
         }
     }
 
     private static List<AvailableTrade> expandGearTrade(ServerLevel level, Villager villager,
-                                                        MerchantOffer templatePreview, HolderLookup.Provider registries) {
+                                                        MerchantOffer templatePreview) {
         List<AvailableTrade> out = new ArrayList<>();
-        Optional<HolderSet<Enchantment>> poolOpt = onTradedPool(registries);
-        if (poolOpt.isEmpty()) return out;
-        HolderSet<Enchantment> pool = poolOpt.get();
 
         Item item = templatePreview.getResult().getItem();
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
@@ -373,7 +373,7 @@ public final class OfferFactory {
         String profId = professionId(villager);
         ItemStack base = new ItemStack(item, tmpl.count());
 
-        Map<Holder<Enchantment>, Integer> reachable = reachableGearEnchants(base, pool);
+        Map<Holder<Enchantment>, Integer> reachable = reachableGearEnchants(base);
         if (reachable.isEmpty()) return out;
 
         List<Map.Entry<Holder<Enchantment>, Integer>> entries = new ArrayList<>(reachable.entrySet());
@@ -392,21 +392,25 @@ public final class OfferFactory {
                 for (int lvl = ench.value().getMinLevel(); lvl <= maxLvl; lvl++) {
                     TradeKey key = gearSingleKey(itemId, enchId, lvl);
                     MerchantOffer offer = buildGearOffer(level, villager, tmpl, item, profId,
-                            GearEnchantMode.SINGLE, ench, lvl, key, pool);
+                            GearEnchantMode.SINGLE, ench, lvl, key);
                     if (offer != null) out.add(new AvailableTrade(key, offer));
                 }
             } else {
                 TradeKey key = gearHeadlineKey(itemId, enchId);
                 MerchantOffer offer = buildGearOffer(level, villager, tmpl, item, profId,
-                        GearEnchantMode.HEADLINE, ench, 1, key, pool);
+                        GearEnchantMode.HEADLINE, ench, 1, key);
                 if (offer != null) out.add(new AvailableTrade(key, offer));
             }
         }
         return out;
     }
 
-    /** Every (enchantment → max level) vanilla can roll on {@code base} via the enchanting-table algorithm. */
-    private static Map<Holder<Enchantment>, Integer> reachableGearEnchants(ItemStack base, HolderSet<Enchantment> pool) {
+    /**
+     * Every (enchantment → max level) vanilla can roll on {@code base} via the enchanting-table
+     * algorithm. 1.20.1 has no on_traded_equipment tag: vanilla's EnchantedItemForEmeralds rolls
+     * any discoverable, non-treasure enchantment the item accepts (treasure = false).
+     */
+    private static Map<Holder<Enchantment>, Integer> reachableGearEnchants(ItemStack base) {
         Map<Holder<Enchantment>, Integer> max = new LinkedHashMap<>();
         int enchantability = base.getItem().getEnchantmentValue();
         if (enchantability <= 0) return max;
@@ -416,12 +420,12 @@ public final class OfferFactory {
         for (int p = pMin; p <= pMax; p++) {
             List<EnchantmentInstance> avail;
             try {
-                avail = EnchantmentHelper.getAvailableEnchantmentResults(p, base, pool.stream());
+                avail = EnchantmentHelper.getAvailableEnchantmentResults(p, base, false);
             } catch (Exception ex) {
                 continue;
             }
             for (EnchantmentInstance inst : avail) {
-                max.merge(inst.enchantment, inst.level, Math::max);
+                max.merge(hold(inst.enchantment), inst.level, Math::max);
             }
         }
         return max;
@@ -430,99 +434,106 @@ public final class OfferFactory {
     private static MerchantOffer buildGearOffer(ServerLevel level, Villager villager, GearTemplateInfo tmpl,
                                                 Item item, String profId, GearEnchantMode mode,
                                                 Holder<Enchantment> ench, int singleLevel,
-                                                TradeKey key, HolderSet<Enchantment> pool) {
+                                                TradeKey key) {
         ItemStack result = new ItemStack(item, tmpl.count());
         List<EnchPick> finalSet = new ArrayList<>();
 
         if (mode == GearEnchantMode.SINGLE) {
-            result.enchant(ench, singleLevel);
+            result.enchant(ench.value(), singleLevel);
             finalSet.add(new EnchPick(ench, singleLevel));
         } else {
-            ItemStack rolled = rollHeadline(level, result, ench, priceSeed(villager, key), pool);
+            ItemStack rolled = rollHeadline(level, result, ench, priceSeed(villager, key));
             if (rolled == null) return null;
             result = rolled;
-            ItemEnchantments ie = result.getEnchantments();
-            for (Holder<Enchantment> h : ie.keySet()) finalSet.add(new EnchPick(h, ie.getLevel(h)));
+            enchantsOf(result).forEach((h, lvl) -> finalSet.add(new EnchPick(h, lvl)));
         }
 
-        ItemCost costA = TradeOptimizerConfig.get().isCostScaling(profId)
+        ItemStack costA = TradeOptimizerConfig.get().isCostScaling(profId)
                 ? scaledCost(finalSet)
-                : tmpl.costA();
-        return new MerchantOffer(costA, tmpl.costB(), result, tmpl.maxUses(), tmpl.xp(), tmpl.priceMultiplier());
+                : tmpl.costA().copy();
+        return new MerchantOffer(costA, tmpl.costB().copy(), result, tmpl.maxUses(), tmpl.xp(), tmpl.priceMultiplier());
     }
 
     /** Roll an enchanted item the vanilla way but guarantee {@code headline} ends up on it. Deterministic per seed. */
     private static ItemStack rollHeadline(ServerLevel level, ItemStack base, Holder<Enchantment> headline,
-                                          long seed, HolderSet<Enchantment> pool) {
+                                          long seed) {
         ResourceLocation targetId = headline.unwrapKey().map(ResourceKey::location).orElse(null);
         if (targetId == null) return null;
-        Optional<? extends HolderSet<Enchantment>> poolOpt = Optional.of(pool);
         for (int i = 0; i < HEADLINE_ATTEMPTS; i++) {
             RandomSource r = RandomSource.create(seed * 31L + i);
             int lvl = GEAR_BASE_LEVEL_MIN + r.nextInt(GEAR_BASE_LEVEL_MAX - GEAR_BASE_LEVEL_MIN + 1);
             ItemStack out;
             try {
-                out = EnchantmentHelper.enchantItem(r, base.copy(), lvl, level.registryAccess(), poolOpt);
+                out = EnchantmentHelper.enchantItem(r, base.copy(), lvl, false);
             } catch (Exception ex) {
                 continue;
             }
             if (hasEnchant(out, targetId)) return out;
         }
         ItemStack out = base.copy();
-        out.enchant(headline, headline.value().getMinLevel());
+        out.enchant(headline.value(), headline.value().getMinLevel());
         return out;
     }
 
     private static boolean hasEnchant(ItemStack stack, ResourceLocation id) {
-        for (Holder<Enchantment> h : stack.getEnchantments().keySet()) {
+        for (Holder<Enchantment> h : enchantsOf(stack).keySet()) {
             if (h.unwrapKey().map(k -> k.location().equals(id)).orElse(false)) return true;
         }
         return false;
     }
 
-    private static ItemCost scaledCost(List<EnchPick> picks) {
+    private static ItemStack scaledCost(List<EnchPick> picks) {
         int total = 2;
         for (EnchPick p : picks) {
-            total += Math.max(1, p.ench().value().getAnvilCost()) * p.level();
+            total += anvilCost(p.ench().value()) * p.level();
         }
         total = Math.max(1, Math.min(EMERALD_CAP, total));
-        return new ItemCost(Items.EMERALD, total);
+        return new ItemStack(Items.EMERALD, total);
+    }
+
+    /**
+     * 1.20.1 has no Enchantment.getAnvilCost(); the anvil prices by rarity instead (AnvilMenu:
+     * 1 / 2 / 4 / 8), the same numbers 1.21 moved onto each enchantment.
+     */
+    private static int anvilCost(Enchantment ench) {
+        return switch (ench.getRarity()) {
+            case COMMON -> 1;
+            case UNCOMMON -> 2;
+            case RARE -> 4;
+            case VERY_RARE -> 8;
+        };
     }
 
     /**
      * Cost for a tipped arrow under cost scaling. Arrows carry no enchantments, so scale on potion
      * strength: base fee plus one emerald per effect and one per amplifier step.
      */
-    private static ItemCost scaledArrowCost(Potion potion) {
+    private static ItemStack scaledArrowCost(Potion potion) {
         int total = 2;
         for (MobEffectInstance eff : potion.getEffects()) {
             total += 1 + eff.getAmplifier();
         }
         total = Math.max(1, Math.min(EMERALD_CAP, total));
-        return new ItemCost(Items.EMERALD, total);
+        return new ItemStack(Items.EMERALD, total);
     }
 
-    private static List<AvailableTrade> expandArrowTrade(Villager villager, MerchantOffer templatePreview,
-                                                         HolderLookup.Provider registries) {
+    private static List<AvailableTrade> expandArrowTrade(Villager villager, MerchantOffer templatePreview) {
         List<AvailableTrade> out = new ArrayList<>();
         GearTemplateInfo tmpl = GearTemplateInfo.from(templatePreview);
-        registries.lookupOrThrow(Registries.POTION).listElements().forEach(h -> {
-            Potion p = h.value();
-            if (p.getEffects().isEmpty()) return;
-            Optional<ResourceKey<Potion>> pk = h.unwrapKey();
-            if (pk.isEmpty()) return;
-            out.add(new AvailableTrade(arrowKey(pk.get().location()), buildArrowOffer(tmpl, h, professionId(villager))));
-        });
+        for (Potion p : BuiltInRegistries.POTION) {
+            if (p.getEffects().isEmpty()) continue;
+            ResourceLocation id = BuiltInRegistries.POTION.getKey(p);
+            out.add(new AvailableTrade(arrowKey(id), buildArrowOffer(tmpl, p, professionId(villager))));
+        }
         return out;
     }
 
-    private static MerchantOffer buildArrowOffer(GearTemplateInfo tmpl, Holder<Potion> potion, String profId) {
-        ItemStack arrow = new ItemStack(Items.TIPPED_ARROW, tmpl.count());
-        arrow.set(DataComponents.POTION_CONTENTS, new PotionContents(potion));
-        ItemCost costA = TradeOptimizerConfig.get().isCostScaling(profId)
-                ? scaledArrowCost(potion.value())
-                : tmpl.costA();
-        return new MerchantOffer(costA, tmpl.costB(), arrow, tmpl.maxUses(), tmpl.xp(), tmpl.priceMultiplier());
+    private static MerchantOffer buildArrowOffer(GearTemplateInfo tmpl, Potion potion, String profId) {
+        ItemStack arrow = PotionUtils.setPotion(new ItemStack(Items.TIPPED_ARROW, tmpl.count()), potion);
+        ItemStack costA = TradeOptimizerConfig.get().isCostScaling(profId)
+                ? scaledArrowCost(potion)
+                : tmpl.costA().copy();
+        return new MerchantOffer(costA, tmpl.costB().copy(), arrow, tmpl.maxUses(), tmpl.xp(), tmpl.priceMultiplier());
     }
 
     private static List<AvailableTrade> expandDyeTrade(Villager villager, MerchantOffer templatePreview) {
@@ -538,8 +549,8 @@ public final class OfferFactory {
 
     /** The item dyed exactly as if crafted with a single dye of {@code color}. */
     private static MerchantOffer buildDyeOffer(GearTemplateInfo tmpl, Item item, DyeColor color) {
-        ItemStack dyed = DyedItemColor.applyDyes(new ItemStack(item, tmpl.count()), List.of(DyeItem.byColor(color)));
-        return new MerchantOffer(tmpl.costA(), tmpl.costB(), dyed, tmpl.maxUses(), tmpl.xp(), tmpl.priceMultiplier());
+        ItemStack dyed = DyeableLeatherItem.dyeArmor(new ItemStack(item, tmpl.count()), List.of(DyeItem.byColor(color)));
+        return new MerchantOffer(tmpl.costA().copy(), tmpl.costB().copy(), dyed, tmpl.maxUses(), tmpl.xp(), tmpl.priceMultiplier());
     }
 
     private static Optional<MerchantOffer> generateDyeOffer(ServerLevel level, Villager villager,
@@ -549,13 +560,11 @@ public final class OfferFactory {
         DyeColor color = DyeColor.byName(parts[cur[0]++], null);
         ResourceLocation itemId = readId(parts, cur);
         if (color == null || itemId == null) return Optional.empty();
-        Item item = level.registryAccess().lookupOrThrow(Registries.ITEM)
-                .get(ResourceKey.create(Registries.ITEM, itemId))
-                .map(Holder.Reference::value).orElse(null);
+        Item item = BuiltInRegistries.ITEM.getOptional(itemId).orElse(null);
         if (item == null) return Optional.empty();
 
         GearTemplateInfo tmpl = findTemplate(level, villager, merchantLevel,
-                o -> o.getResult().getItem() == item && o.getResult().has(DataComponents.DYED_COLOR));
+                o -> o.getResult().getItem() == item && isDyed(o.getResult()));
         if (tmpl == null) {
             TradeOptimizer.LOGGER.warn("[dye-regen] no dyed template found for {}", key.id());
             return Optional.empty();
@@ -567,36 +576,27 @@ public final class OfferFactory {
                                                              TradeKey key, int merchantLevel) {
         GearKey gk = parseGearKey(key);
         if (gk == null) return Optional.empty();
-        HolderLookup.Provider registries = level.registryAccess();
-
-        Item item = registries.lookupOrThrow(Registries.ITEM)
-                .get(ResourceKey.create(Registries.ITEM, gk.item()))
-                .map(Holder.Reference::value).orElse(null);
-        Optional<Holder.Reference<Enchantment>> ench = registries.lookupOrThrow(Registries.ENCHANTMENT)
-                .get(ResourceKey.create(Registries.ENCHANTMENT, gk.ench()));
-        if (item == null || ench.isEmpty()) return Optional.empty();
-
-        Optional<HolderSet<Enchantment>> pool = onTradedPool(registries);
-        if (pool.isEmpty()) return Optional.empty();
+        Item item = BuiltInRegistries.ITEM.getOptional(gk.item()).orElse(null);
+        Enchantment ench = BuiltInRegistries.ENCHANTMENT.getOptional(gk.ench()).orElse(null);
+        if (item == null || ench == null) return Optional.empty();
 
         GearTemplateInfo tmpl = findTemplate(level, villager, merchantLevel,
-                o -> o.getResult().getItem() == item && !o.getResult().getEnchantments().isEmpty());
+                o -> o.getResult().getItem() == item && !enchantsOf(o.getResult()).isEmpty());
         if (tmpl == null) {
             TradeOptimizer.LOGGER.warn("[gear-regen] no gear template for {}", key.id());
             return Optional.empty();
         }
         return Optional.ofNullable(buildGearOffer(level, villager, tmpl, item, professionId(villager),
-                gk.mode(), ench.get(), gk.level(), key, pool.get()));
+                gk.mode(), hold(ench), gk.level(), key));
     }
 
     private static Optional<MerchantOffer> generateArrowOffer(ServerLevel level, Villager villager,
                                                               TradeKey key, int merchantLevel) {
         ResourceLocation potionId = parseArrowKey(key);
         if (potionId == null) return Optional.empty();
-        HolderLookup.Provider registries = level.registryAccess();
-        Optional<Holder.Reference<Potion>> potion = registries.lookupOrThrow(Registries.POTION)
-                .get(ResourceKey.create(Registries.POTION, potionId));
-        if (potion.isEmpty()) return Optional.empty();
+        Potion potion = BuiltInRegistries.POTION.getOptional(potionId).orElse(null);
+        // POTION's default entry is "empty": an unknown id must not regenerate as a plain arrow.
+        if (potion == null || potion.getEffects().isEmpty()) return Optional.empty();
 
         GearTemplateInfo tmpl = findTemplate(level, villager, merchantLevel,
                 o -> o.getResult().is(Items.TIPPED_ARROW));
@@ -604,7 +604,7 @@ public final class OfferFactory {
             TradeOptimizer.LOGGER.warn("[arrow-regen] no tipped-arrow template for {}", key.id());
             return Optional.empty();
         }
-        return Optional.of(buildArrowOffer(tmpl, potion.get(), professionId(villager)));
+        return Optional.of(buildArrowOffer(tmpl, potion, professionId(villager)));
     }
 
     /** Scan this villager's listing pools for a min-preview matching the predicate; return its cost/shape. */
@@ -655,7 +655,7 @@ public final class OfferFactory {
         appendId(sb, item);
         sb.append('/');
         appendId(sb, ench);
-        return new TradeKey(ResourceLocation.fromNamespaceAndPath(TradeOptimizer.MOD_ID, sb.toString()));
+        return new TradeKey(new ResourceLocation(TradeOptimizer.MOD_ID, sb.toString()));
     }
 
     static TradeKey gearHeadlineKey(ResourceLocation item, ResourceLocation ench) {
@@ -663,19 +663,19 @@ public final class OfferFactory {
         appendId(sb, item);
         sb.append('/');
         appendId(sb, ench);
-        return new TradeKey(ResourceLocation.fromNamespaceAndPath(TradeOptimizer.MOD_ID, sb.toString()));
+        return new TradeKey(new ResourceLocation(TradeOptimizer.MOD_ID, sb.toString()));
     }
 
     static TradeKey arrowKey(ResourceLocation potion) {
         StringBuilder sb = new StringBuilder(ARROW_PREFIX);
         appendId(sb, potion);
-        return new TradeKey(ResourceLocation.fromNamespaceAndPath(TradeOptimizer.MOD_ID, sb.toString()));
+        return new TradeKey(new ResourceLocation(TradeOptimizer.MOD_ID, sb.toString()));
     }
 
     static TradeKey dyeKey(DyeColor color, ResourceLocation item) {
         StringBuilder sb = new StringBuilder(DYE_PREFIX).append(color.getSerializedName()).append('/');
         appendId(sb, item);
-        return new TradeKey(ResourceLocation.fromNamespaceAndPath(TradeOptimizer.MOD_ID, sb.toString()));
+        return new TradeKey(new ResourceLocation(TradeOptimizer.MOD_ID, sb.toString()));
     }
 
     private static void appendId(StringBuilder sb, ResourceLocation id) {
@@ -700,7 +700,7 @@ public final class OfferFactory {
             path.append(parts[cur[0]++]);
         }
         try {
-            return ResourceLocation.fromNamespaceAndPath(ns, path.toString());
+            return new ResourceLocation(ns, path.toString());
         } catch (Exception e) {
             return null;
         }
@@ -744,11 +744,6 @@ public final class OfferFactory {
         return readId(path.substring(ARROW_PREFIX.length()).split("/"), new int[]{0});
     }
 
-    private static Optional<HolderSet<Enchantment>> onTradedPool(HolderLookup.Provider registries) {
-        var reg = registries.lookupOrThrow(Registries.ENCHANTMENT);
-        return reg.get(EnchantmentTags.ON_TRADED_EQUIPMENT).map(t -> (HolderSet<Enchantment>) t);
-    }
-
     private static String professionId(Villager villager) {
         return BuiltInRegistries.VILLAGER_PROFESSION.getKey(villager.getVillagerData().getProfession()).toString();
     }
@@ -769,7 +764,7 @@ public final class OfferFactory {
     }
 
     static TradeKey buildListingKey(int merchantLevel, int index) {
-        return new TradeKey(ResourceLocation.fromNamespaceAndPath(
+        return new TradeKey(new ResourceLocation(
                 TradeOptimizer.MOD_ID, LISTING_PREFIX + merchantLevel + "/" + index));
     }
 
@@ -799,7 +794,7 @@ public final class OfferFactory {
         // book/<level>/<ench_ns>/<ench_path>: the level leads so parsing stays unambiguous even
         // though <ench_path> may contain slashes.
         String path = BOOK_PREFIX + level + "/" + enchantId.getNamespace() + "/" + enchantId.getPath();
-        return new TradeKey(ResourceLocation.fromNamespaceAndPath(TradeOptimizer.MOD_ID, path));
+        return new TradeKey(new ResourceLocation(TradeOptimizer.MOD_ID, path));
     }
 
     // Package-private for BookKeyFormatGameTest.
@@ -831,7 +826,7 @@ public final class OfferFactory {
             }
             if (newPath.length() == 0) return null;
             try {
-                return new SyntheticBookKey(ResourceLocation.fromNamespaceAndPath(newNs, newPath.toString()), newLevel);
+                return new SyntheticBookKey(new ResourceLocation(newNs, newPath.toString()), newLevel);
             } catch (Exception e) {
                 return null;
             }
@@ -862,7 +857,7 @@ public final class OfferFactory {
         if (enchPath.length() == 0) return null;
 
         try {
-            ResourceLocation enchId = ResourceLocation.fromNamespaceAndPath(ns, enchPath.toString());
+            ResourceLocation enchId = new ResourceLocation(ns, enchPath.toString());
             return new SyntheticBookKey(enchId, level);
         } catch (Exception e) {
             return null;

@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.tom.tradeoptimizer.TradeOptimizer;
 import com.tom.tradeoptimizer.trade.TradeKey;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.trading.MerchantOffer;
 
 import java.util.HashMap;
@@ -64,13 +65,17 @@ public record VillagerProfile(
                 });
     }
 
+    /** 1.20.1 has no MerchantOffer.CODEC: offers round-trip through their own NBT form. */
+    private static final Codec<MerchantOffer> OFFER_CODEC =
+            CompoundTag.CODEC.xmap(MerchantOffer::new, MerchantOffer::createTag);
+
     public static final Codec<VillagerProfile> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             UUIDUtil.CODEC.fieldOf("id").forGetter(VillagerProfile::id),
             Codec.STRING.fieldOf("prof").forGetter(VillagerProfile::profession),
             UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(VillagerProfile::owner),
             levelMapCodec(TradeKey.CODEC.listOf())
                     .optionalFieldOf("picks", new HashMap<>()).forGetter(VillagerProfile::picks),
-            levelMapCodec(MerchantOffer.CODEC.listOf())
+            levelMapCodec(OFFER_CODEC.listOf())
                     .optionalFieldOf("legacy", new HashMap<>()).forGetter(VillagerProfile::legacy)
     ).apply(inst, VillagerProfile::new));
 

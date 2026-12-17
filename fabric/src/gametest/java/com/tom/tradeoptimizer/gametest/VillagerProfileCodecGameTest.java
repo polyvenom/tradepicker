@@ -37,10 +37,10 @@ public class VillagerProfileCodecGameTest {
 
         Map<Integer, List<TradeKey>> picks = new HashMap<>();
         picks.put(1, List.of(
-                new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald")),
-                new TradeKey(ResourceLocation.fromNamespaceAndPath("tradeoptimizer", "book/minecraft/sharpness"))));
+                new TradeKey(new ResourceLocation("minecraft", "farmer_wheat_for_emerald")),
+                new TradeKey(new ResourceLocation("tradeoptimizer", "book/minecraft/sharpness"))));
         picks.put(2, List.of(
-                new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_pumpkin_for_emerald"))));
+                new TradeKey(new ResourceLocation("minecraft", "farmer_pumpkin_for_emerald"))));
 
         MerchantOffer offerA = new MerchantOffer(new ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
         MerchantOffer offerB = new MerchantOffer(new ItemCost(Items.EMERALD, 3), new ItemStack(Items.BREAD, 6), 12, 1, 0.05f);
@@ -53,7 +53,7 @@ public class VillagerProfileCodecGameTest {
         assertRoundTrips(helper, ops, full, "full profile");
 
         Map<Integer, List<TradeKey>> picksOnly = new HashMap<>();
-        picksOnly.put(1, List.of(new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_potato_for_emerald"))));
+        picksOnly.put(1, List.of(new TradeKey(new ResourceLocation("minecraft", "farmer_potato_for_emerald"))));
         VillagerProfile ownerless = new VillagerProfile(
                 UUID.randomUUID(), "minecraft:farmer", Optional.empty(), picksOnly, new HashMap<>());
         assertRoundTrips(helper, ops, ownerless, "ownerless profile");
@@ -74,8 +74,8 @@ public class VillagerProfileCodecGameTest {
         RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
 
         Map<Integer, List<TradeKey>> picks = new HashMap<>();
-        picks.put(1, List.of(new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald"))));
-        picks.put(2, List.of(new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_pumpkin_for_emerald"))));
+        picks.put(1, List.of(new TradeKey(new ResourceLocation("minecraft", "farmer_wheat_for_emerald"))));
+        picks.put(2, List.of(new TradeKey(new ResourceLocation("minecraft", "farmer_pumpkin_for_emerald"))));
         VillagerProfile profile = new VillagerProfile(
                 UUID.randomUUID(), "minecraft:farmer", Optional.empty(), picks, new HashMap<>());
 
@@ -112,11 +112,11 @@ public class VillagerProfileCodecGameTest {
 
         VillagerProfile profileA = new VillagerProfile(UUID.randomUUID(), "minecraft:farmer",
                 Optional.empty(), Map.of(1, List.of(
-                        new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "farmer_wheat_for_emerald")))),
+                        new TradeKey(new ResourceLocation("minecraft", "farmer_wheat_for_emerald")))),
                 new HashMap<>());
         VillagerProfile profileB = new VillagerProfile(UUID.randomUUID(), "minecraft:librarian",
                 Optional.empty(), Map.of(1, List.of(
-                        new TradeKey(ResourceLocation.fromNamespaceAndPath("minecraft", "librarian_paper_for_emerald")))),
+                        new TradeKey(new ResourceLocation("minecraft", "librarian_paper_for_emerald")))),
                 new HashMap<>());
 
         Tag encodedA = VillagerProfile.CODEC.encodeStart(ops, profileA).getOrThrow();

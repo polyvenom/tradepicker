@@ -1,8 +1,8 @@
 package com.tom.tradeoptimizer.client.platform;
 
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import com.tom.tradeoptimizer.network.ModPacket;
 
 /** Client→server send hook the shared picker UI needs (submit picks, reset villager). */
 public interface IClientNetwork {
-    void sendToServer(CustomPacketPayload payload);
+    void sendToServer(ModPacket payload);
 }

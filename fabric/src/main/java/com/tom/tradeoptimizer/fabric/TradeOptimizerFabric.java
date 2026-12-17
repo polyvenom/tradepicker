@@ -1,7 +1,6 @@
 package com.tom.tradeoptimizer.fabric;
 
 import com.tom.tradeoptimizer.TradeOptimizer;
-import com.tom.tradeoptimizer.fabric.platform.FabricNetwork;
 import com.tom.tradeoptimizer.network.ServerNetworkHandler;
 import com.tom.tradeoptimizer.villager.ProfileController;
 import com.tom.tradeoptimizer.villager.VillagerInteractionListener;
@@ -16,8 +15,6 @@ public final class TradeOptimizerFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        // Payload types must be registered before any receivers.
-        FabricNetwork.registerPayloadTypes();
         ServerNetworkHandler.register();
         VillagerInteractionListener.register();
 

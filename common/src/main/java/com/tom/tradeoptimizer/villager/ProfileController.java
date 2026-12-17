@@ -22,7 +22,6 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.flag.FeatureFlagSet;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -64,6 +63,9 @@ public final class ProfileController {
     /** Reach leeway past the player's entity interaction range — what vanilla allows an open container. */
     private static final double REACH_LEEWAY = 4.0;
 
+    /** 1.20.1 has no entity_interaction_range attribute: survival entity reach is a fixed 3 blocks. */
+    private static final double ENTITY_REACH = 3.0;
+
     /**
      * The trust gate every player action on a villager passes: the right-click path and both
      * packet handlers (#9). A modified client can send a submit or reset for any villager UUID, so
@@ -74,7 +76,9 @@ public final class ProfileController {
      */
     static boolean canAct(ServerPlayer player, Villager villager) {
         if (!villager.isAlive() || villager.level() != player.level()) return false;
-        if (!player.canInteractWithEntity(villager, REACH_LEEWAY)) return false;
+        // Same test 1.21's canInteractWithEntity runs: villager hitbox to the player's eyes.
+        double reach = ENTITY_REACH + REACH_LEEWAY;
+        if (villager.getBoundingBox().distanceToSqr(player.getEyePosition()) >= reach * reach) return false;
         var trader = villager.getTradingPlayer();
         return trader == null || trader == player;
     }
@@ -549,10 +553,10 @@ public final class ProfileController {
      */
     static boolean isVanillaItemInteraction(ItemStack stack, Villager villager) {
         if (stack.is(Items.NAME_TAG)) {
-            return stack.has(DataComponents.CUSTOM_NAME);
+            return stack.hasCustomHoverName();
         }
-        // spawnsEntity is an instance method on SpawnEggItem here (static on 26.x).
-        return stack.getItem() instanceof SpawnEggItem egg && egg.spawnsEntity(stack, villager.getType());
+        // 1.20.1: spawnsEntity reads the egg's NBT (an EntityTag can override the type).
+        return stack.getItem() instanceof SpawnEggItem egg && egg.spawnsEntity(stack.getTag(), villager.getType());
     }
 
     /**

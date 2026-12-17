@@ -48,6 +48,8 @@ public final class ResetConfirmScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        // 1.20.1's Screen.render draws widgets only; the backdrop is the screen's job.
+        this.renderBackground(g);
         super.render(g, mouseX, mouseY, partial);
         g.drawString(this.font, l1, this.width / 2 - this.font.width(l1) / 2, this.height / 2 - 30, 0xFFFFFFFF);
         g.drawString(this.font, l2, this.width / 2 - this.font.width(l2) / 2, this.height / 2 - 18, 0xFFFFFFFF);

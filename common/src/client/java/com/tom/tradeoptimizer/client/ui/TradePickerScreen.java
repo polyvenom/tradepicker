@@ -13,18 +13,24 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.item.DyeableLeatherItem;
+import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.component.SuspiciousStewEffects;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.trading.MerchantOffer;
 
 import java.util.ArrayList;
@@ -43,6 +49,10 @@ import java.util.Set;
  *
  * Search: an EditBox above the grid filters cards in real time, case-insensitively, against the
  * same tooltip text shown on hover.
+ *
+ * 1.20.1: item data is NBT, not components. Enchantments are read into a Holder-keyed map
+ * ({@link #itemEnchants} / {@link #storedEnchants}), keeping 1.21's split between an item's own
+ * enchantments and a book's stored ones.
  */
 public final class TradePickerScreen extends Screen {
 
@@ -186,27 +196,27 @@ public final class TradePickerScreen extends Screen {
         for (int i = 0; i < data.available().size(); i++) {
             AvailableTrade trade = data.available().get(i);
             ItemStack result = trade.previewOffer().getResult();
-            enchantedGroup.add(result.is(Items.ENCHANTED_BOOK) || !result.getEnchantments().isEmpty());
+            enchantedGroup.add(result.is(Items.ENCHANTED_BOOK) || !itemEnchants(result).isEmpty());
             itemIds.add(BuiltInRegistries.ITEM.getKey(result.getItem()).toString());
             String baseKey = "";
             int lvl = 0;
             if (result.is(Items.ENCHANTED_BOOK)) {
-                ItemEnchantments stored = result.get(DataComponents.STORED_ENCHANTMENTS);
-                if (stored != null && !stored.isEmpty()) {
+                Map<Holder<Enchantment>, Integer> stored = storedEnchants(result);
+                if (!stored.isEmpty()) {
                     Holder<Enchantment> h = stored.keySet().iterator().next();
                     baseKey = holderId(h);
-                    lvl = stored.getLevel(h);
+                    lvl = stored.get(h);
                 }
             } else if (result.is(Items.TIPPED_ARROW)) {
-                PotionContents pc = result.get(DataComponents.POTION_CONTENTS);
-                if (pc != null) baseKey = pc.potion().map(TradePickerScreen::holderId).orElse("");
-            } else if (result.has(DataComponents.SUSPICIOUS_STEW_EFFECTS) || result.has(DataComponents.DYED_COLOR)) {
+                Potion potion = PotionUtils.getPotion(result);
+                if (potion != Potions.EMPTY) baseKey = BuiltInRegistries.POTION.getKey(potion).toString();
+            } else if (stewEffect(result) != null || isDyed(result)) {
                 baseKey = variantSortKey(trade.key(), result); // effect / colour id, never the localized label
-            } else if (!result.getEnchantments().isEmpty()) {
-                ItemEnchantments enchants = result.getEnchantments();
+            } else if (!itemEnchants(result).isEmpty()) {
+                Map<Holder<Enchantment>, Integer> enchants = itemEnchants(result);
                 Holder<Enchantment> lead = gearLead(trade.key(), enchants);
                 baseKey = holderId(lead);
-                lvl = enchants.getLevel(lead);
+                lvl = enchants.get(lead);
             }
             baseKeys.add(baseKey);
             levels.add(lvl);
@@ -226,6 +236,38 @@ public final class TradePickerScreen extends Screen {
 
     private static <T> String holderId(Holder<T> h) {
         return h.unwrapKey().map(k -> k.location().toString()).orElse("");
+    }
+
+    /** An item's own enchantments (empty for an enchanted book, as on 1.21), NBT order. */
+    private static Map<Holder<Enchantment>, Integer> itemEnchants(ItemStack stack) {
+        return toHolders(EnchantmentHelper.deserializeEnchantments(stack.getEnchantmentTags()));
+    }
+
+    /** An enchanted book's stored enchantments. */
+    private static Map<Holder<Enchantment>, Integer> storedEnchants(ItemStack stack) {
+        return toHolders(EnchantmentHelper.deserializeEnchantments(EnchantedBookItem.getEnchantments(stack)));
+    }
+
+    private static Map<Holder<Enchantment>, Integer> toHolders(Map<Enchantment, Integer> raw) {
+        Map<Holder<Enchantment>, Integer> out = new java.util.LinkedHashMap<>();
+        raw.forEach((e, lvl) -> out.put(BuiltInRegistries.ENCHANTMENT.wrapAsHolder(e), lvl));
+        return out;
+    }
+
+    private static boolean isDyed(ItemStack stack) {
+        return stack.getItem() instanceof DyeableLeatherItem d && d.hasCustomColor(stack);
+    }
+
+    /**
+     * A suspicious stew's single effect, or null. 1.20.1 keeps it in NBT: Effects[{EffectId}],
+     * a numeric effect id (SuspiciousStewItem's reader is private).
+     */
+    private static MobEffect stewEffect(ItemStack stack) {
+        if (!stack.is(Items.SUSPICIOUS_STEW) || stack.getTag() == null) return null;
+        ListTag effects = stack.getTag().getList("Effects", Tag.TAG_COMPOUND);
+        if (effects.size() != 1) return null;
+        CompoundTag e = effects.getCompound(0);
+        return e.contains("EffectId", Tag.TAG_ANY_NUMERIC) ? MobEffect.byId(e.getInt("EffectId")) : null;
     }
 
     private void rebuildFilter(String query) {
@@ -291,6 +333,8 @@ public final class TradePickerScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        // 1.20.1's Screen.render draws widgets only; the backdrop is the screen's job.
+        this.renderBackground(g);
         super.render(g, mouseX, mouseY, partial);
 
         g.drawString(this.font, titleText, (this.width - this.font.width(titleText)) / 2, 16, 0xFFFFFFFF);
@@ -419,7 +463,7 @@ public final class TradePickerScreen extends Screen {
         if (result.is(Items.TIPPED_ARROW)) {
             return potionDisplay(result);
         }
-        ItemEnchantments enchants = result.getEnchantments();
+        Map<Holder<Enchantment>, Integer> enchants = itemEnchants(result);
         if (!enchants.isEmpty()) {
             return gearEnchantLabel(trade.key(), enchants);
         }
@@ -431,9 +475,9 @@ public final class TradePickerScreen extends Screen {
      * The colour comes from the card's key, not the item: a mixed dye has no single name.
      */
     private static String variantDisplay(TradeKey key, ItemStack stack) {
-        SuspiciousStewEffects stew = stack.get(DataComponents.SUSPICIOUS_STEW_EFFECTS);
-        if (stew != null && stew.effects().size() == 1) {
-            return stew.effects().get(0).effect().value().getDisplayName().getString();
+        MobEffect stew = stewEffect(stack);
+        if (stew != null) {
+            return stew.getDisplayName().getString();
         }
         String path = key.id().getPath();
         if (key.id().getNamespace().equals(TradeOptimizer.MOD_ID) && path.startsWith("dye/")) {
@@ -445,9 +489,9 @@ public final class TradePickerScreen extends Screen {
 
     /** Sort key for stew / dye cards: the effect's registry id or the card key, never the localized label. */
     private static String variantSortKey(TradeKey key, ItemStack stack) {
-        SuspiciousStewEffects stew = stack.get(DataComponents.SUSPICIOUS_STEW_EFFECTS);
-        if (stew != null && stew.effects().size() == 1) {
-            return holderId(stew.effects().get(0).effect());
+        MobEffect stew = stewEffect(stack);
+        if (stew != null) {
+            return String.valueOf(BuiltInRegistries.MOB_EFFECT.getKey(stew));
         }
         return key.id().toString();
     }
@@ -469,8 +513,8 @@ public final class TradePickerScreen extends Screen {
             sb.append(ench.isEmpty() ? tr("tradeoptimizer.picker.book") : tr("tradeoptimizer.picker.book_of", ench));
         } else if (r.is(Items.TIPPED_ARROW)) {
             sb.append(r.getHoverName().getString());
-        } else if (!r.getEnchantments().isEmpty()) {
-            sb.append(r.getHoverName().getString()).append(" — ").append(allEnchantsDisplay(r.getEnchantments()));
+        } else if (!itemEnchants(r).isEmpty()) {
+            sb.append(r.getHoverName().getString()).append(" — ").append(allEnchantsDisplay(itemEnchants(r)));
         } else {
             sb.append(r.getHoverName().getString());
             String variant = variantDisplay(trade.key(), r);
@@ -481,17 +525,17 @@ public final class TradePickerScreen extends Screen {
 
     /** Book label: the single stored enchantment. */
     private static String storedEnchantDisplay(ItemStack stack) {
-        ItemEnchantments enchants = stack.get(DataComponents.STORED_ENCHANTMENTS);
-        if (enchants == null || enchants.isEmpty()) return "";
+        Map<Holder<Enchantment>, Integer> enchants = storedEnchants(stack);
+        if (enchants.isEmpty()) return "";
         Holder<Enchantment> ench = enchants.keySet().iterator().next();
-        return enchantName(ench, enchants.getLevel(ench));
+        return enchantName(ench, enchants.get(ench));
     }
 
     /**
      * The gear card's lead enchantment: the player's chosen headline (parsed from the key in
      * HEADLINE mode), else the first one (the only enchantment in SINGLE mode).
      */
-    private static Holder<Enchantment> gearLead(TradeKey key, ItemEnchantments enchants) {
+    private static Holder<Enchantment> gearLead(TradeKey key, Map<Holder<Enchantment>, Integer> enchants) {
         Optional<ResourceLocation> headline = OfferFactory.headlineEnchantId(key);
         if (headline.isPresent()) {
             for (Holder<Enchantment> h : enchants.keySet()) {
@@ -507,34 +551,32 @@ public final class TradePickerScreen extends Screen {
      * Gear card label: lead with the lead enchantment, and note how many bonus enchantments ride
      * along so two headline cards with different bonuses still read distinctly.
      */
-    private static String gearEnchantLabel(TradeKey key, ItemEnchantments enchants) {
+    private static String gearEnchantLabel(TradeKey key, Map<Holder<Enchantment>, Integer> enchants) {
         Holder<Enchantment> lead = gearLead(key, enchants);
-        String s = enchantName(lead, enchants.getLevel(lead));
+        String s = enchantName(lead, enchants.get(lead));
         int more = enchants.size() - 1;
         if (more > 0) s += " +" + more;
         return s;
     }
 
-    private static String allEnchantsDisplay(ItemEnchantments enchants) {
+    private static String allEnchantsDisplay(Map<Holder<Enchantment>, Integer> enchants) {
         List<String> parts = new ArrayList<>();
-        for (Holder<Enchantment> h : enchants.keySet()) {
-            parts.add(enchantName(h, enchants.getLevel(h)));
-        }
+        enchants.forEach((h, lvl) -> parts.add(enchantName(h, lvl)));
         parts.sort(String::compareTo);
         return String.join(", ", parts);
     }
 
     /** Tipped-arrow label: the potion's effect name ("Weakness"), or vanilla's arrow name for multi-effect potions. */
     private static String potionDisplay(ItemStack stack) {
-        PotionContents pc = stack.get(DataComponents.POTION_CONTENTS);
-        if (pc == null) return "";
-        if (pc.potion().isPresent()) {
-            List<MobEffectInstance> effects = pc.potion().get().value().getEffects();
+        Potion potion = PotionUtils.getPotion(stack);
+        if (potion == Potions.EMPTY) return "";
+        {
+            List<MobEffectInstance> effects = potion.getEffects();
             if (effects.size() == 1) {
                 // Long and Strong variants share the effect's name, so the potency and the arrow's own
                 // duration (an eighth of the potion's) keep their cards apart.
                 MobEffectInstance e = effects.get(0);
-                String name = e.getEffect().value().getDisplayName().getString();
+                String name = e.getEffect().getDisplayName().getString();
                 if (e.getAmplifier() > 0) name += " " + tr("potion.potency." + e.getAmplifier());
                 if (e.getDuration() > 1) {
                     int secs = e.getDuration() / 8 / 20;
@@ -548,7 +590,7 @@ public final class TradePickerScreen extends Screen {
 
     /** Vanilla's localized name: numeral omitted for single-level enchantments, modded ones just work. */
     private static String enchantName(Holder<Enchantment> ench, int level) {
-        return Enchantment.getFullname(ench, level).getString();
+        return ench.value().getFullname(level).getString();
     }
 
     private static String tr(String key, Object... args) {
@@ -582,14 +624,15 @@ public final class TradePickerScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        // 1.20.1: one scroll delta (the horizontal axis arrived in 1.20.2).
         if (scrollY != 0) {
             // Always clamp, even when everything fits: a row left over from a smaller window must be
             // scrollable back, or the view sticks showing only the trailing cards (#18).
             scrollRow = Math.max(0, Math.min(maxScroll(), scrollRow - (int) Math.signum(scrollY)));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     private void toggleSelection(int idx) {

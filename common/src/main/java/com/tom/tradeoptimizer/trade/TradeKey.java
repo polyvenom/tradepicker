@@ -1,8 +1,7 @@
 package com.tom.tradeoptimizer.trade;
 
 import com.mojang.serialization.Codec;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -18,8 +17,11 @@ public record TradeKey(ResourceLocation id) {
 
     public static final Codec<TradeKey> CODEC = ResourceLocation.CODEC.xmap(TradeKey::new, TradeKey::id);
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, TradeKey> STREAM_CODEC = StreamCodec.of(
-            (buf, key) -> buf.writeResourceLocation(key.id),
-            buf -> new TradeKey(buf.readResourceLocation())
-    );
+    public void write(FriendlyByteBuf buf) {
+        buf.writeResourceLocation(id);
+    }
+
+    public static TradeKey read(FriendlyByteBuf buf) {
+        return new TradeKey(buf.readResourceLocation());
+    }
 }

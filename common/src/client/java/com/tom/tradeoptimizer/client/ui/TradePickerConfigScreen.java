@@ -2,12 +2,15 @@ package com.tom.tradeoptimizer.client.ui;
 
 import com.tom.tradeoptimizer.config.TradeOptimizerConfig;
 import com.tom.tradeoptimizer.config.TradeOptimizerConfig.GearEnchantMode;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+
+import java.util.function.Consumer;
 
 /**
  * Config screen for Trade Picker. Reachable from ModMenu (if installed).
@@ -42,29 +45,17 @@ public class TradePickerConfigScreen extends Screen {
         this.addRenderableWidget(new StringWidget(
                 leftX, 12, CHECKBOX_W, 20, this.getTitle(), this.font));
 
-        this.addRenderableWidget(Checkbox.builder(
-                        Component.translatable("tradeoptimizer.config.vanillaPricing"), this.font)
-                .pos(leftX, 38)
-                .selected(TradeOptimizerConfig.get().vanillaPricing())
-                .tooltip(Tooltip.create(Component.translatable("tradeoptimizer.config.vanillaPricing.tip")))
-                .onValueChange((cb, v) -> TradeOptimizerConfig.get().setVanillaPricing(v))
-                .build());
+        this.addRenderableWidget(checkbox(leftX, 38, Component.translatable("tradeoptimizer.config.vanillaPricing"),
+                TradeOptimizerConfig.get().vanillaPricing(), Component.translatable("tradeoptimizer.config.vanillaPricing.tip"),
+                v -> TradeOptimizerConfig.get().setVanillaPricing(v)));
 
-        this.addRenderableWidget(Checkbox.builder(
-                        Component.translatable("tradeoptimizer.config.vanillaBookLimits"), this.font)
-                .pos(leftX, 60)
-                .selected(TradeOptimizerConfig.get().vanillaBookLimits())
-                .tooltip(Tooltip.create(Component.translatable("tradeoptimizer.config.vanillaBookLimits.tip")))
-                .onValueChange((cb, v) -> TradeOptimizerConfig.get().setVanillaBookLimits(v))
-                .build());
+        this.addRenderableWidget(checkbox(leftX, 60, Component.translatable("tradeoptimizer.config.vanillaBookLimits"),
+                TradeOptimizerConfig.get().vanillaBookLimits(), Component.translatable("tradeoptimizer.config.vanillaBookLimits.tip"),
+                v -> TradeOptimizerConfig.get().setVanillaBookLimits(v)));
 
-        this.addRenderableWidget(Checkbox.builder(
-                        Component.translatable("tradeoptimizer.config.hidePickedTrades"), this.font)
-                .pos(leftX, 82)
-                .selected(TradeOptimizerConfig.get().hidePickedTrades())
-                .tooltip(Tooltip.create(Component.translatable("tradeoptimizer.config.hidePickedTrades.tip")))
-                .onValueChange((cb, v) -> TradeOptimizerConfig.get().setHidePickedTrades(v))
-                .build());
+        this.addRenderableWidget(checkbox(leftX, 82, Component.translatable("tradeoptimizer.config.hidePickedTrades"),
+                TradeOptimizerConfig.get().hidePickedTrades(), Component.translatable("tradeoptimizer.config.hidePickedTrades.tip"),
+                v -> TradeOptimizerConfig.get().setHidePickedTrades(v)));
 
         this.addRenderableWidget(Button.builder(gearModeLabel(), btn -> {
                     GearEnchantMode next = TradeOptimizerConfig.get().gearEnchantMode() == GearEnchantMode.SINGLE
@@ -85,13 +76,9 @@ public class TradePickerConfigScreen extends Screen {
             String profPath = profId.substring(profId.indexOf(':') + 1);
             int x = leftX + (i % 2) * colW;
             int y = 150 + (i / 2) * 22;
-            this.addRenderableWidget(Checkbox.builder(
-                            Component.translatable("entity.minecraft.villager." + profPath), this.font)
-                    .pos(x, y)
-                    .selected(TradeOptimizerConfig.get().isCostScaling(profId))
-                    .tooltip(Tooltip.create(Component.translatable("tradeoptimizer.config.costScaling.tip")))
-                    .onValueChange((cb, v) -> TradeOptimizerConfig.get().setCostScaling(profId, v))
-                    .build());
+            this.addRenderableWidget(checkbox(x, y, Component.translatable("entity.minecraft.villager." + profPath),
+                TradeOptimizerConfig.get().isCostScaling(profId), Component.translatable("tradeoptimizer.config.costScaling.tip"),
+                v -> TradeOptimizerConfig.get().setCostScaling(profId, v)));
         }
 
         this.addRenderableWidget(Button.builder(
@@ -99,6 +86,30 @@ public class TradePickerConfigScreen extends Screen {
                         btn -> this.onClose())
                 .bounds(centerX - BUTTON_W / 2, this.height - 28, BUTTON_W, BUTTON_H)
                 .build());
+    }
+
+    /**
+     * 1.20.1 has no Checkbox.builder / onValueChange: subclass and hook onPress. The width covers
+     * the label so clicking the text toggles it, as the builder's checkbox does.
+     */
+    private Checkbox checkbox(int x, int y, Component label, boolean selected, Component tip,
+                              Consumer<Boolean> onChange) {
+        Checkbox cb = new Checkbox(x, y, 24 + this.font.width(label), 20, label, selected) {
+            @Override
+            public void onPress() {
+                super.onPress();
+                onChange.accept(this.selected());
+            }
+        };
+        cb.setTooltip(Tooltip.create(tip));
+        return cb;
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        // 1.20.1's Screen.render draws widgets only; the backdrop is the screen's job.
+        this.renderBackground(g);
+        super.render(g, mouseX, mouseY, partial);
     }
 
     private static Component gearModeLabel() {
