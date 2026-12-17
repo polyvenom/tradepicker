@@ -1,5 +1,6 @@
 package com.tom.tradeoptimizer.villager;
 
+import com.tom.tradeoptimizer.gametest.TestAsserts;
 import com.tom.tradeoptimizer.gametest.MockPlayers;
 import com.tom.tradeoptimizer.trade.AvailableTrade;
 import com.tom.tradeoptimizer.trade.OfferFactory;
@@ -16,7 +17,6 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 
 import java.util.ArrayList;
@@ -43,10 +43,10 @@ public class TickedLevelUpGameTest {
     public void unmanagedVillagerStillLevelsUpOnItsOwn(GameTestHelper helper) {
         Villager villager = spawnFarmer(helper, 1);
         armQueuedLevelUp(villager, new MerchantOffer(
-                new ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD), 16, 2, 0.05f));
+                new ItemStack(Items.WHEAT, 20), new ItemStack(Items.EMERALD), 16, 2, 0.05f));
 
         helper.runAtTickTime(AFTER_QUEUED_LEVEL_UP, () -> {
-            helper.assertValueEqual(villager.getVillagerData().getLevel(), 2,
+            TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 2,
                     "an unmanaged villager's rank after its queued level-up");
             helper.succeed();
         });
@@ -64,7 +64,7 @@ public class TickedLevelUpGameTest {
         armQueuedLevelUp(villager, villager.getOffers().get(0));
 
         helper.runAtTickTime(AFTER_QUEUED_LEVEL_UP, () -> {
-            helper.assertValueEqual(villager.getVillagerData().getLevel(), 1,
+            TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 1,
                     "a managed villager's rank after the queued level-up fired");
             helper.assertTrue(ProfileController.isDueToLevelUp(villager),
                     "the held level-up must still be due, so the next right-click offers it");
@@ -90,10 +90,10 @@ public class TickedLevelUpGameTest {
         // Back on the merchant screen, then Reset, as a player does.
         villager.setTradingPlayer(player);
         ProfileController.onReset(player, villager.getUUID());
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 1, "rank straight after reset");
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 1, "rank straight after reset");
 
         helper.runAtTickTime(AFTER_QUEUED_LEVEL_UP, () -> {
-            helper.assertValueEqual(villager.getVillagerData().getLevel(), 1,
+            TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 1,
                     "a reset villager's rank after the queued level-up fired");
             helper.succeed();
         });

@@ -6,7 +6,6 @@ import com.tom.tradeoptimizer.trade.AvailableTrade;
 import com.tom.tradeoptimizer.trade.OfferFactory;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -20,6 +19,7 @@ import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.trading.MerchantOffer;
 
 import java.util.Optional;
@@ -35,6 +35,11 @@ public class GearTradeGameTest {
                 .setProfession(profKey)
                 .setLevel(merchantLevel));
         return villager;
+    }
+
+    // 1.20.1: no data components; own enchantments are the Enchantments NBT list.
+    private static java.util.Map<Enchantment, Integer> ownEnchants(ItemStack stack) {
+        return EnchantmentHelper.deserializeEnchantments(stack.getEnchantmentTags());
     }
 
     private record GearHit(AvailableTrade card, int level) {}
@@ -60,13 +65,13 @@ public class GearTradeGameTest {
             GearHit hit = firstGearCard(level, villager);
             helper.assertTrue(hit != null, "weaponsmith produced no enchanted-gear cards in " + mode + " mode");
 
-            helper.assertTrue(!hit.card().previewOffer().getResult().getEnchantments().isEmpty(),
+            helper.assertTrue(!ownEnchants(hit.card().previewOffer().getResult()).isEmpty(),
                     "gear preview result has no enchantments");
 
             Optional<MerchantOffer> regen = OfferFactory.generate(level, villager, hit.card().key(), hit.level());
             helper.assertTrue(regen.isPresent(), "gear key " + hit.card().key().id() + " failed to regenerate");
             ItemStack result = regen.get().getResult();
-            helper.assertTrue(!result.getEnchantments().isEmpty(), "regenerated gear has no enchantments");
+            helper.assertTrue(!ownEnchants(result).isEmpty(), "regenerated gear has no enchantments");
 
             helper.assertTrue(ItemStack.matches(result, hit.card().previewOffer().getResult()),
                     "regenerated gear offer differs from its preview (non-deterministic)");
@@ -74,8 +79,8 @@ public class GearTradeGameTest {
             Optional<ResourceLocation> headline = OfferFactory.headlineEnchantId(hit.card().key());
             if (headline.isPresent()) {
                 boolean found = false;
-                for (Holder<Enchantment> h : result.getEnchantments().keySet()) {
-                    if (h.unwrapKey().map(k -> k.location().equals(headline.get())).orElse(false)) {
+                for (Enchantment h : ownEnchants(result).keySet()) {
+                    if (headline.get().equals(BuiltInRegistries.ENCHANTMENT.getKey(h))) {
                         found = true;
                         break;
                     }

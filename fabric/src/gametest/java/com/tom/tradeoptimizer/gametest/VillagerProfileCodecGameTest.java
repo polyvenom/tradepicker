@@ -11,12 +11,9 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 
 import java.util.HashMap;
@@ -29,8 +26,7 @@ public class VillagerProfileCodecGameTest {
 
     @GameTest(template = "fabric-gametest-api-v1:empty")
     public void roundTripsThroughCodec(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        NbtOps ops = NbtOps.INSTANCE; // 1.20.1: plain NbtOps, no registry-aware ops
 
         UUID id = UUID.randomUUID();
         UUID owner = UUID.randomUUID();
@@ -42,9 +38,9 @@ public class VillagerProfileCodecGameTest {
         picks.put(2, List.of(
                 new TradeKey(new ResourceLocation("minecraft", "farmer_pumpkin_for_emerald"))));
 
-        MerchantOffer offerA = new MerchantOffer(new ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
-        MerchantOffer offerB = new MerchantOffer(new ItemCost(Items.EMERALD, 3), new ItemStack(Items.BREAD, 6), 12, 1, 0.05f);
-        MerchantOffer offerC = new MerchantOffer(new ItemCost(Items.CARROT, 22), new ItemStack(Items.EMERALD, 1), 16, 1, 0.05f);
+        MerchantOffer offerA = new MerchantOffer(new ItemStack(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
+        MerchantOffer offerB = new MerchantOffer(new ItemStack(Items.EMERALD, 3), new ItemStack(Items.BREAD, 6), 12, 1, 0.05f);
+        MerchantOffer offerC = new MerchantOffer(new ItemStack(Items.CARROT, 22), new ItemStack(Items.EMERALD, 1), 16, 1, 0.05f);
         Map<Integer, List<MerchantOffer>> legacy = new HashMap<>();
         legacy.put(1, List.of(offerA));
         legacy.put(3, List.of(offerB, offerC));
@@ -70,8 +66,7 @@ public class VillagerProfileCodecGameTest {
      */
     @GameTest(template = "fabric-gametest-api-v1:empty")
     public void malformedLevelKeyIsSkippedNotFatal(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        NbtOps ops = NbtOps.INSTANCE; // 1.20.1: plain NbtOps, no registry-aware ops
 
         Map<Integer, List<TradeKey>> picks = new HashMap<>();
         picks.put(1, List.of(new TradeKey(new ResourceLocation("minecraft", "farmer_wheat_for_emerald"))));
@@ -79,7 +74,7 @@ public class VillagerProfileCodecGameTest {
         VillagerProfile profile = new VillagerProfile(
                 UUID.randomUUID(), "minecraft:farmer", Optional.empty(), picks, new HashMap<>());
 
-        Tag encoded = VillagerProfile.CODEC.encodeStart(ops, profile).getOrThrow();
+        Tag encoded = orThrow(VillagerProfile.CODEC.encodeStart(ops, profile));
         CompoundTag root = (CompoundTag) encoded;
         CompoundTag picksTag = root.getCompound("picks");
         // A key Integer.parseInt can't handle: simulates a corrupted save.
@@ -107,8 +102,7 @@ public class VillagerProfileCodecGameTest {
      */
     @GameTest(template = "fabric-gametest-api-v1:empty")
     public void oneCorruptProfileDoesNotSinkTheList(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        NbtOps ops = NbtOps.INSTANCE; // 1.20.1: plain NbtOps, no registry-aware ops
 
         VillagerProfile profileA = new VillagerProfile(UUID.randomUUID(), "minecraft:farmer",
                 Optional.empty(), Map.of(1, List.of(
@@ -119,8 +113,8 @@ public class VillagerProfileCodecGameTest {
                         new TradeKey(new ResourceLocation("minecraft", "librarian_paper_for_emerald")))),
                 new HashMap<>());
 
-        Tag encodedA = VillagerProfile.CODEC.encodeStart(ops, profileA).getOrThrow();
-        Tag encodedB = VillagerProfile.CODEC.encodeStart(ops, profileB).getOrThrow();
+        Tag encodedA = orThrow(VillagerProfile.CODEC.encodeStart(ops, profileA));
+        Tag encodedB = orThrow(VillagerProfile.CODEC.encodeStart(ops, profileB));
 
         ListTag rawList = new ListTag();
         rawList.add(encodedA);
@@ -142,14 +136,19 @@ public class VillagerProfileCodecGameTest {
         helper.succeed();
     }
 
+    // 1.20.1: DataResult.getOrThrow takes (allowPartial, onError).
+    private static <T> T orThrow(DataResult<T> result) {
+        return result.getOrThrow(false, msg -> { throw new IllegalStateException(msg); });
+    }
+
     private static void check(GameTestHelper helper, boolean condition, String message) {
         helper.assertTrue(condition, message);
     }
 
-    private static void assertRoundTrips(GameTestHelper helper, RegistryOps<Tag> ops,
+    private static void assertRoundTrips(GameTestHelper helper, NbtOps ops,
                                          VillagerProfile original, String label) {
-        Tag encoded = VillagerProfile.CODEC.encodeStart(ops, original).getOrThrow();
-        VillagerProfile decoded = VillagerProfile.CODEC.parse(ops, encoded).getOrThrow();
+        Tag encoded = orThrow(VillagerProfile.CODEC.encodeStart(ops, original));
+        VillagerProfile decoded = orThrow(VillagerProfile.CODEC.parse(ops, encoded));
 
         helper.assertTrue(decoded.id().equals(original.id()), label + ": id did not survive round-trip");
         helper.assertTrue(decoded.profession().equals(original.profession()),

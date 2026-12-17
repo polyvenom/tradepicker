@@ -3,7 +3,6 @@ package com.tom.tradeoptimizer.villager;
 import com.tom.tradeoptimizer.gametest.MockPlayers;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -37,7 +36,7 @@ public class VanillaInteractionGateGameTest {
                 "an unnamed name tag does nothing in vanilla, so it must not reach the trade screen");
 
         ItemStack named = new ItemStack(Items.NAME_TAG);
-        named.set(DataComponents.CUSTOM_NAME, Component.literal("Bartholomew"));
+        named.setHoverName(Component.literal("Bartholomew")); // 1.20.1: no data components
         helper.assertTrue(ProfileController.isVanillaItemInteraction(named, villager),
                 "a named name tag must pass through so the villager can be named");
 

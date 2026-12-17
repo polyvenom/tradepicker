@@ -5,8 +5,6 @@ import com.tom.tradeoptimizer.trade.AvailableTrade;
 import com.tom.tradeoptimizer.trade.OfferFactory;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -18,7 +16,8 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.trading.MerchantOffer;
 
 import java.util.ArrayList;
@@ -95,7 +94,7 @@ public class BookPricingGameTest {
                         for (AvailableTrade card : OfferFactory.enumerate(level, v, lvl)) {
                             if (OfferFactory.isBookKey(card.key()) && singleLevel(card.previewOffer().getResult())) {
                                 prices.computeIfAbsent(BuiltInRegistries.VILLAGER_TYPE.getKey(type).getPath() + " " + card.key().id(), k -> new ArrayList<>())
-                                        .add(card.previewOffer().getItemCostA().count());
+                                        .add(card.previewOffer().getBaseCostA().getCount());
                             }
                         }
                     }
@@ -131,10 +130,9 @@ public class BookPricingGameTest {
                     books++;
                     String key = card.key().id().toString();
                     if (seen.merge(key, 1, Integer::sum) > 1) problems.add(BuiltInRegistries.VILLAGER_TYPE.getKey(type).getPath() + " L" + lvl + ": duplicate card " + key);
-                    ItemEnchantments stored = card.previewOffer().getResult()
-                            .getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+                    Map<Enchantment, Integer> stored = storedEnchants(card.previewOffer().getResult());
                     String sold = stored.entrySet().stream()
-                            .map(e -> e.getKey().unwrapKey().map(k -> k.location().getPath()).orElse("?") + " " + e.getIntValue())
+                            .map(e -> BuiltInRegistries.ENCHANTMENT.getKey(e.getKey()).getPath() + " " + e.getValue())
                             .reduce((x, y) -> x + ", " + y).orElse("nothing");
                     // key path: book/<level>/<ns>/<path>
                     String[] parts = card.key().id().getPath().split("/", 4);
@@ -149,19 +147,24 @@ public class BookPricingGameTest {
     }
 
     private static boolean singleLevel(ItemStack book) {
-        ItemEnchantments stored = book.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+        Map<Enchantment, Integer> stored = storedEnchants(book);
         if (stored.size() != 1) return false;
-        Holder<Enchantment> e = stored.keySet().iterator().next();
-        return e.value().getMinLevel() == e.value().getMaxLevel();
+        Enchantment e = stored.keySet().iterator().next();
+        return e.getMinLevel() == e.getMaxLevel();
+    }
+
+    // 1.20.1: no data components; a book's enchantments live in the StoredEnchantments NBT list.
+    private static Map<Enchantment, Integer> storedEnchants(ItemStack book) {
+        return EnchantmentHelper.deserializeEnchantments(EnchantedBookItem.getEnchantments(book));
     }
 
     private static boolean samePrice(MerchantOffer a, MerchantOffer b) {
-        return a.getItemCostA().count() == b.getItemCostA().count()
-                && a.getItemCostB().map(c -> c.count()).orElse(0).equals(b.getItemCostB().map(c -> c.count()).orElse(0));
+        return a.getBaseCostA().getCount() == b.getBaseCostA().getCount()
+                && a.getCostB().getCount() == b.getCostB().getCount();
     }
 
     private static String price(MerchantOffer o) {
-        return o.getItemCostA().count() + " + " + o.getItemCostB().map(c -> c.count()).orElse(0);
+        return o.getBaseCostA().getCount() + " + " + o.getCostB().getCount();
     }
 
     private static Villager librarian(GameTestHelper helper, VillagerType type) {

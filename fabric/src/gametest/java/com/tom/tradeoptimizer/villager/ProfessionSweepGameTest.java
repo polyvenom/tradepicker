@@ -247,7 +247,7 @@ public class ProfessionSweepGameTest {
     }
 
     private static boolean same(ItemStack a, ItemStack b) {
-        return a.getCount() == b.getCount() && ItemStack.isSameItemSameComponents(a, b);
+        return a.getCount() == b.getCount() && ItemStack.isSameItemSameTags(a, b);
     }
 
     private static String item(ItemStack stack) {

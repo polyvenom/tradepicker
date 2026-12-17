@@ -11,7 +11,6 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
@@ -44,7 +43,7 @@ public class LegacyBucketingGameTest {
         MerchantOffers existing = new MerchantOffers();
         for (int i = 0; i < size; i++) {
             existing.add(new MerchantOffer(
-                    new ItemCost(Items.WHEAT, 1),
+                    new ItemStack(Items.WHEAT, 1),
                     new ItemStack(Items.EMERALD, i + 1),
                     12, 1, 0.05f));
         }

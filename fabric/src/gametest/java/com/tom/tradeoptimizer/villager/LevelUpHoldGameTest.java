@@ -1,5 +1,6 @@
 package com.tom.tradeoptimizer.villager;
 
+import com.tom.tradeoptimizer.gametest.TestAsserts;
 import com.tom.tradeoptimizer.gametest.MockPlayers;
 import com.tom.tradeoptimizer.trade.AvailableTrade;
 import com.tom.tradeoptimizer.trade.OfferFactory;
@@ -65,17 +66,17 @@ public class LevelUpHoldGameTest {
         ServerPlayer owner = MockPlayers.near(helper);
 
         ProfileController.onPickerSubmit(owner, villagerId, 1, firstTwoPicks(level, villager, 1, helper));
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 1,
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 1,
                 "rank after picking level 1");
 
         // Bank the XP vanilla would have levelled on. The mixin holds the rank, so it only moves
         // when the player picks for it.
         villager.setVillagerXp(VillagerData.getMaxXpPerLevel(1));
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 1,
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 1,
                 "rank while the level-up is held");
 
         ProfileController.onPickerSubmit(owner, villagerId, 2, firstTwoPicks(level, villager, 2, helper));
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 2,
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 2,
                 "rank after picking the pending level");
 
         VillagerProfile profile = VillagerProfileState.get(level).get(villagerId);
@@ -97,7 +98,7 @@ public class LevelUpHoldGameTest {
         villager.setVillagerXp(0);
 
         ProfileController.onPickerSubmit(owner, villagerId, 2, firstTwoPicks(level, villager, 2, helper));
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 1,
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 1,
                 "rank after a submit that hadn't earned the level");
 
         VillagerProfile profile = VillagerProfileState.get(level).get(villagerId);
@@ -136,7 +137,7 @@ public class LevelUpHoldGameTest {
 
         ProfileController.sendPicker(owner, villager, profile, 5);
 
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 5,
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 5,
                 "rank after a no-choice level was auto-progressed");
         helper.assertTrue(profile.isFilled(5),
                 "the auto-progressed rank's picks must be stored");
@@ -166,7 +167,7 @@ public class LevelUpHoldGameTest {
 
         ProfileController.grantRanksAlreadyPicked(level, villager, profile);
 
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 5,
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 5,
                 "rank of a stuck villager after the rescue");
         helper.assertTrue(villager.getOffers().size() > offersBefore,
                 "the rescued rank's stored picks must reach the offer list");
@@ -189,13 +190,13 @@ public class LevelUpHoldGameTest {
         // Earned but not picked: the picker has to run for it, not the rescue.
         villager.setVillagerXp(VillagerData.getMaxXpPerLevel(2));
         ProfileController.grantRanksAlreadyPicked(level, villager, profile);
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 2, "rank with the next rank unpicked");
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 2, "rank with the next rank unpicked");
 
         // Picked but not earned: no rank without the XP for it.
         profile.setPicks(3, firstTwoPicks(level, villager, 3, helper));
         villager.setVillagerXp(0);
         ProfileController.grantRanksAlreadyPicked(level, villager, profile);
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 2, "rank with the next rank unearned");
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 2, "rank with the next rank unearned");
 
         helper.succeed();
     }
@@ -214,12 +215,12 @@ public class LevelUpHoldGameTest {
                 "no grant for the rank the villager already holds");
         helper.assertFalse(ProfileController.grantPendingLevel(villager, 4),
                 "no grant for a rank two steps ahead");
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 2,
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 2,
                 "rank after the rejected grants");
 
         helper.assertTrue(ProfileController.grantPendingLevel(villager, 3),
                 "grant for the earned next rank");
-        helper.assertValueEqual(villager.getVillagerData().getLevel(), 3,
+        TestAsserts.assertValueEqual(helper, villager.getVillagerData().getLevel(), 3,
                 "rank after the accepted grant");
 
         helper.succeed();

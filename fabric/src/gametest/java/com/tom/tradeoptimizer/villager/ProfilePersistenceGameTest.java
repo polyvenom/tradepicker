@@ -13,7 +13,6 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
@@ -54,7 +53,7 @@ public class ProfilePersistenceGameTest {
         Villager villager = spawnFarmerAtLevel1(helper);
 
         MerchantOffer liveOffer = new MerchantOffer(
-                new ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
+                new ItemStack(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
         for (int i = 0; i < 5; i++) liveOffer.increaseUses();
         MerchantOffers liveOffers = new MerchantOffers();
         liveOffers.add(liveOffer);
@@ -62,7 +61,7 @@ public class ProfilePersistenceGameTest {
 
         // Value-equal to liveOffer with 0 uses: what the codec decodes after a reload.
         MerchantOffer decodedSnapshot = new MerchantOffer(
-                new ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
+                new ItemStack(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
         VillagerProfile profile = VillagerProfile.fresh(villager.getUUID(), "minecraft:farmer");
         profile.setLegacy(1, List.of(decodedSnapshot));
 
@@ -90,17 +89,17 @@ public class ProfilePersistenceGameTest {
         Villager villager = spawnFarmerAtLevel1(helper);
 
         MerchantOffer fiveUseOffer = new MerchantOffer(
-                new ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
+                new ItemStack(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
         for (int i = 0; i < 5; i++) fiveUseOffer.increaseUses();
         MerchantOffer unrelatedOffer = new MerchantOffer(
-                new ItemCost(Items.CARROT, 22), new ItemStack(Items.EMERALD, 1), 16, 1, 0.05f);
+                new ItemStack(Items.CARROT, 22), new ItemStack(Items.EMERALD, 1), 16, 1, 0.05f);
         MerchantOffers liveOffers = new MerchantOffers();
         liveOffers.add(fiveUseOffer);
         liveOffers.add(unrelatedOffer);
         Services.PLATFORM.setVillagerOffers(villager, liveOffers);
 
         MerchantOffer decodedSnapshot = new MerchantOffer(
-                new ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
+                new ItemStack(Items.WHEAT, 20), new ItemStack(Items.EMERALD, 1), 16, 2, 0.05f);
         VillagerProfile profile = VillagerProfile.fresh(villager.getUUID(), "minecraft:farmer");
         profile.setLegacy(1, List.of(decodedSnapshot));
         // No picks anywhere in the profile.

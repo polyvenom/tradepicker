@@ -1,10 +1,10 @@
 package com.tom.tradeoptimizer.villager;
 
+import com.tom.tradeoptimizer.gametest.TestAsserts;
 import com.tom.tradeoptimizer.trade.TradeKey;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,7 +29,7 @@ public class LevelCatchUpGameTest {
         profile.setPicks(1, dummyPicks());
         profile.setPicks(2, dummyPicks());
 
-        helper.assertValueEqual(ProfileController.firstUnfilledLevel(profile, 4), 3,
+        TestAsserts.assertValueEqual(helper, ProfileController.firstUnfilledLevel(profile, 4), 3,
                 "level with a gap below the current one");
 
         helper.succeed();
@@ -40,7 +40,7 @@ public class LevelCatchUpGameTest {
     public void emptyProfileStartsAtLevelOne(GameTestHelper helper) {
         VillagerProfile profile = VillagerProfile.fresh(UUID.randomUUID(), "minecraft:librarian");
 
-        helper.assertValueEqual(ProfileController.firstUnfilledLevel(profile, 3), 1,
+        TestAsserts.assertValueEqual(helper, ProfileController.firstUnfilledLevel(profile, 3), 1,
                 "first unfilled level of an empty profile");
 
         helper.succeed();
@@ -52,7 +52,7 @@ public class LevelCatchUpGameTest {
         VillagerProfile profile = VillagerProfile.fresh(UUID.randomUUID(), "minecraft:librarian");
         for (int lvl = 1; lvl <= 3; lvl++) profile.setPicks(lvl, dummyPicks());
 
-        helper.assertValueEqual(ProfileController.firstUnfilledLevel(profile, 3), -1,
+        TestAsserts.assertValueEqual(helper, ProfileController.firstUnfilledLevel(profile, 3), -1,
                 "first unfilled level when every level is picked");
 
         helper.succeed();
@@ -65,7 +65,7 @@ public class LevelCatchUpGameTest {
         profile.setLegacy(1, List.of(dummyOffer()));
         profile.setPicks(2, dummyPicks());
 
-        helper.assertValueEqual(ProfileController.firstUnfilledLevel(profile, 3), 3,
+        TestAsserts.assertValueEqual(helper, ProfileController.firstUnfilledLevel(profile, 3), 3,
                 "first unfilled level when level 1 is legacy");
 
         helper.succeed();
@@ -73,10 +73,10 @@ public class LevelCatchUpGameTest {
 
     /** The scan only cares whether a level's list is non-empty, so the ids need not resolve. */
     private static List<TradeKey> dummyPicks() {
-        return List.of(new TradeKey(ResourceLocation.withDefaultNamespace("test_trade")));
+        return List.of(new TradeKey(new ResourceLocation("test_trade")));
     }
 
     private static MerchantOffer dummyOffer() {
-        return new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.BREAD), 8, 1, 0.05f);
+        return new MerchantOffer(new ItemStack(Items.EMERALD), new ItemStack(Items.BREAD), 8, 1, 0.05f);
     }
 }

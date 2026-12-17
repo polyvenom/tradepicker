@@ -5,7 +5,6 @@ import com.tom.tradeoptimizer.trade.OfferFactory;
 import com.tom.tradeoptimizer.trade.TradeKey;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -15,7 +14,10 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SuspiciousStewEffects;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.DyeableLeatherItem;
 import net.minecraft.world.item.trading.MerchantOffer;
 
 import java.util.HashMap;
@@ -45,8 +47,12 @@ public class VariantTradeGameTest {
         return v;
     }
 
-    private static List<?> stewEffects(ItemStack stew) {
-        return stew.getOrDefault(DataComponents.SUSPICIOUS_STEW_EFFECTS, SuspiciousStewEffects.EMPTY).effects();
+    // 1.20.1: no data components; stew effects are the Effects NBT list (EffectId + EffectDuration).
+    private static List<Tag> stewEffects(ItemStack stew) {
+        CompoundTag tag = stew.getTag();
+        if (tag == null) return List.of();
+        ListTag list = tag.getList("Effects", Tag.TAG_COMPOUND);
+        return List.copyOf(list);
     }
 
     @GameTest(template = "fabric-gametest-api-v1:empty")
@@ -85,10 +91,10 @@ public class VariantTradeGameTest {
         for (AvailableTrade t : OfferFactory.enumerate(level, v, 1)) {
             TradeKey k = t.key();
             ItemStack result = t.previewOffer().getResult();
-            if (!result.has(DataComponents.DYED_COLOR)) continue;
+            if (!(result.getItem() instanceof DyeableLeatherItem dyed && dyed.hasCustomColor(result))) continue;
             helper.assertTrue(OfferFactory.isDyeKey(k), "dyed card should carry a dye key: " + k.id());
             coloursPerItem.computeIfAbsent(result.getItem().toString(), x -> new HashSet<>())
-                    .add(result.get(DataComponents.DYED_COLOR).rgb());
+                    .add(dyed.getColor(result));
 
             Optional<MerchantOffer> o = OfferFactory.generate(level, v, k, 1);
             helper.assertTrue(o.isPresent(), "generate should regenerate " + k.id());

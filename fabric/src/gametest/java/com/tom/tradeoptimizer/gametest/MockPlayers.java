@@ -6,10 +6,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.phys.Vec3;
 
@@ -28,12 +26,12 @@ public final class MockPlayers {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         GameProfile profile = new GameProfile(UUID.randomUUID(), "test-mock-player");
-        ServerPlayer player = new ServerPlayer(server, level, profile, ClientInformation.createDefault());
+        ServerPlayer player = new ServerPlayer(server, level, profile);
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         // Registering the Connection as the channel's handler fires channelActive, binding the
         // channel so it can "send" packets.
         new EmbeddedChannel(connection);
-        server.getPlayerList().placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
+        server.getPlayerList().placeNewPlayer(connection, player);
         return player;
     }
 
