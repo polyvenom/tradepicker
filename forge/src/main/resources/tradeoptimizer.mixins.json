@@ -3,6 +3,7 @@
   "minVersion": "0.8",
   "package": "com.tom.tradeoptimizer.mixin",
   "compatibilityLevel": "JAVA_17",
+  "refmap": "tradeoptimizer.refmap.json",
   "mixins": [
     "AbstractVillagerAccessor",
     "VillagerInvoker",

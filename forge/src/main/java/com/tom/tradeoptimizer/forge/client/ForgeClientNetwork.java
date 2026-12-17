@@ -1,15 +1,14 @@
-package com.tom.tradeoptimizer.neoforge.client;
+package com.tom.tradeoptimizer.forge.client;
 
 import com.tom.tradeoptimizer.client.platform.IClientNetwork;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.network.PacketDistributor;
+import com.tom.tradeoptimizer.forge.network.ForgeNetwork;
+import com.tom.tradeoptimizer.network.ModPacket;
 
-/** NeoForge implementation of the client-send seam, discovered via META-INF/services. */
-public final class NeoForgeClientNetwork implements IClientNetwork {
+/** Forge implementation of the client-send seam, discovered via META-INF/services. */
+public final class ForgeClientNetwork implements IClientNetwork {
 
     @Override
-    public void sendToServer(CustomPacketPayload payload) {
-        // C2S goes through PacketDistributor on this line (ClientPacketDistributor is 26.x only).
-        PacketDistributor.sendToServer(payload);
+    public void sendToServer(ModPacket payload) {
+        ForgeNetwork.sendToServer(payload);
     }
 }

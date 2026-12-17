@@ -5,9 +5,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestRegistry;
 import net.minecraft.gametest.framework.StructureUtils;
 import net.minecraft.gametest.framework.TestFunction;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.minecraftforge.event.RegisterGameTestsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -16,16 +16,17 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * Runs the Fabric game-test classes (shared via the gameTest source set) on NeoForge. Both
+ * Runs the Fabric game-test classes (shared via the gameTest source set) on Forge. Both
  * loaders use vanilla's annotation framework, so the same {@code @GameTest} methods apply; they
- * become {@link TestFunction}s here rather than via RegisterGameTestsEvent because NeoForge would
- * glue the class name onto the Fabric-supplied {@code fabric-gametest-api-v1:empty} template.
+ * become {@link TestFunction}s here rather than via RegisterGameTestsEvent's register(Class)
+ * because Forge would glue the class name onto the Fabric-supplied
+ * {@code fabric-gametest-api-v1:empty} template.
  * Every test is pointed at our own all-void {@code tradeoptimizer:empty} structure instead
  * (SNBT staged into the run dir's gameteststructures folder by the build).
  */
-@EventBusSubscriber(modid = "tradeoptimizer")
-public final class NeoForgeGameTests {
-    private NeoForgeGameTests() {}
+@Mod.EventBusSubscriber(modid = "tradeoptimizer", bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class ForgeGameTests {
+    private ForgeGameTests() {}
 
     // Mirrors "fabric-gametest" in fabric/src/gametest/resources/fabric.mod.json.
     private static final List<String> TEST_CLASSES = List.of(
@@ -73,16 +74,17 @@ public final class NeoForgeGameTests {
                 m.setAccessible(true);
                 String name = cls.getSimpleName().toLowerCase(Locale.ROOT) + "." + m.getName().toLowerCase(Locale.ROOT);
                 Consumer<GameTestHelper> body = helper -> invoke(m, instance, helper);
+                // 1.20.1 TestFunction: no manualOnly / skyAccess fields yet.
                 GameTestRegistry.getAllTestFunctions().add(new TestFunction(
                         ann.batch(), name, EMPTY_STRUCTURE,
                         StructureUtils.getRotationForRotationSteps(ann.rotationSteps()),
-                        ann.timeoutTicks(), ann.setupTicks(), ann.required(), ann.manualOnly(),
-                        ann.requiredSuccesses(), ann.attempts(), ann.skyAccess(), body));
+                        ann.timeoutTicks(), ann.setupTicks(), ann.required(),
+                        ann.requiredSuccesses(), ann.attempts(), body));
                 GameTestRegistry.getAllTestClassNames().add(cls.getSimpleName());
                 count++;
             }
         }
-        System.out.println("[TradePicker] registered " + count + " NeoForge game tests");
+        System.out.println("[TradePicker] registered " + count + " Forge game tests");
     }
 
     private static void invoke(Method m, Object target, GameTestHelper helper) {

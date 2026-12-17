@@ -1,39 +1,38 @@
-package com.tom.tradeoptimizer.neoforge;
+package com.tom.tradeoptimizer.forge;
 
 import com.tom.tradeoptimizer.TradeOptimizer;
-import com.tom.tradeoptimizer.neoforge.network.NeoForgeNetwork;
+import com.tom.tradeoptimizer.forge.network.ForgeNetwork;
 import com.tom.tradeoptimizer.villager.ProfileController;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.npc.Villager;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingConversionEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
 /**
- * NeoForge entry point. Registers NeoForge-specific networking and events, then runs the shared
+ * Forge entry point. Registers Forge-specific networking and events, then runs the shared
  * loader-agnostic init. The picker logic itself lives in :common.
  */
 @Mod("tradeoptimizer")
-public final class TradeOptimizerNeoForge {
+public final class TradeOptimizerForge {
 
-    public TradeOptimizerNeoForge(IEventBus modBus, ModContainer container, Dist dist) {
-        modBus.addListener(NeoForgeNetwork::register);
+    public TradeOptimizerForge() {
+        ForgeNetwork.register();
 
-        NeoForge.EVENT_BUS.addListener(TradeOptimizerNeoForge::onEntityInteract);
+        MinecraftForge.EVENT_BUS.addListener(TradeOptimizerForge::onEntityInteract);
 
         // Conversions mint a new UUID; re-key the profile so picks and ownership survive.
-        NeoForge.EVENT_BUS.addListener((LivingConversionEvent.Post event) ->
+        MinecraftForge.EVENT_BUS.addListener((LivingConversionEvent.Post event) ->
                 ProfileController.onMobConverted(event.getEntity(), event.getOutcome()));
 
         // Guarded so a dedicated server never classloads client code.
-        if (dist == Dist.CLIENT) {
-            com.tom.tradeoptimizer.neoforge.client.NeoForgeClientHandlers.initClient(container);
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            com.tom.tradeoptimizer.forge.client.ForgeClientHandlers.initClient();
         }
 
         TradeOptimizer.init();

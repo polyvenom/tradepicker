@@ -19,6 +19,7 @@ import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
@@ -247,7 +248,22 @@ public class ProfessionSweepGameTest {
     }
 
     private static boolean same(ItemStack a, ItemStack b) {
-        return a.getCount() == b.getCount() && ItemStack.isSameItemSameTags(a, b);
+        return a.getCount() == b.getCount() && ItemStack.isSameItemSameTags(withoutMapId(a), withoutMapId(b));
+    }
+
+    /**
+     * Explorer maps: every generated map gets a fresh map number, and vanilla's structure search
+     * skips structures an earlier map already targeted, so the card's preview map and the delivered
+     * map point at different structures of the same kind. The card promises the map kind (its
+     * name), so compare maps without the number and the target marker. Only bites where the test
+     * world has the structures: Forge's 1.20.1 test world does, Fabric's does not.
+     */
+    private static ItemStack withoutMapId(ItemStack stack) {
+        if (!stack.is(Items.FILLED_MAP) || stack.getTag() == null) return stack;
+        ItemStack copy = stack.copy();
+        copy.getTag().remove("map");
+        copy.getTag().remove("Decorations");
+        return copy;
     }
 
     private static String item(ItemStack stack) {

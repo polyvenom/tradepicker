@@ -40,12 +40,28 @@ legacyForge {
 	}
 }
 
+// 1.20.1 loads @GameTest SNBT templates from a `gameteststructures/<path>.snbt` directory relative
+// to the server's working dir (the namespace is dropped by the SNBT loader), so stage our empty
+// arena there before the gameTestServer starts.
+def stageGameTestStructures = tasks.register('stageGameTestStructures', Copy) {
+	from(file("src/gameTest/structures"))
+	into(file("build/gametest/gameteststructures"))
+}
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+	dependsOn stageGameTestStructures
+}
+
 // Forge 1.20.1 runs on SRG names, so the mixins need a refmap; MDG reobfuscates the jar to SRG.
-// Forge reads the mixin configs from the jar manifest (MixinConfigs), which this block writes.
+// The configs listed here only feed the dev runs; the jar manifest below covers production.
 mixin {
 	add sourceSets.main, "tradeoptimizer.refmap.json"
 	config "tradeoptimizer.mixins.json"
 	config "tradeoptimizer.client.mixins.json"
+}
+
+// Production Forge finds mixin configs through this manifest entry, not mods.toml.
+jar {
+	manifest.attributes('MixinConfigs': 'tradeoptimizer.mixins.json,tradeoptimizer.client.mixins.json')
 }
 
 dependencies {

@@ -1,17 +1,17 @@
-package com.tom.tradeoptimizer.neoforge.platform;
+package com.tom.tradeoptimizer.forge.platform;
 
 import com.tom.tradeoptimizer.mixin.AbstractVillagerAccessor;
 import com.tom.tradeoptimizer.platform.IPlatformHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.trading.MerchantOffers;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.loading.FMLPaths;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.nio.file.Path;
 
-/** NeoForge implementation of the platform seam, discovered via META-INF/services. */
-public final class NeoForgePlatformHelper implements IPlatformHelper {
+/** Forge implementation of the platform seam, discovered via META-INF/services. */
+public final class ForgePlatformHelper implements IPlatformHelper {
 
     @Override
     public Path getConfigDir() {
